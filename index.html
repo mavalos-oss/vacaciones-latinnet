@@ -1,0 +1,3350 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vacaciones &amp; Operativa PWA — Gestión de Ausencias y Continuidad</title>
+  <meta name="description" content="Aplicación web progresiva (PWA) para gestionar vacaciones del personal, prevenir cortes operativos y exportar reportes a PDF." />
+  <meta name="theme-color" content="#0f172a" />
+
+  <!-- Fuente Inter desde Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS vía CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          boxShadow: {
+            soft: '0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.04)',
+            card: '0 4px 16px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -2px rgba(15, 23, 42, 0.04)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- jsPDF y jsPDF-AutoTable para exportación PDF robusta + fallback nativo -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-size: 11pt;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-break-inside-avoid {
+        break-inside: avoid;
+      }
+      .print-shadow-none {
+        box-shadow: none !important;
+        border: 1px solid #e2e8f0 !important;
+      }
+    }
+
+    .print-only {
+      display: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- Contenedor de Toast / Notificaciones sutiles -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none no-print"></div>
+
+  <!-- Barra Superior Ejecutiva -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80 shadow-soft no-print">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+        <!-- Marca + Nombre editable de Empresa -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 15l2 2 4-4" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">
+                Vacaciones &amp; Operativa PWA
+              </h1>
+              <span id="pwaStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80" title="Estado de Progressive Web App">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="pwaStatusText">Offline listo</span>
+              </span>
+            </div>
+            <!-- Nombre de Empresa Editable -->
+            <div class="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
+              <span>Empresa:</span>
+              <button id="editCompanyBtn" type="button" class="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-indigo-600 transition-colors focus:outline-none" title="Editar nombre de la empresa">
+                <span id="companyNameDisplay">Operaciones del Sur S.A.</span>
+                <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controles principales de acción -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="installPwaBtn" type="button" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Instalar App
+          </button>
+
+          <button id="openAreasManagerBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-soft transition-all">
+            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+            </svg>
+            <span>Áreas</span>
+          </button>
+
+          <button id="openThresholdModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-soft transition-all">
+            <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span class="hidden sm:inline">Umbral Operativo</span>
+            <span class="sm:hidden">Umbral</span>
+          </button>
+
+          <button id="openNewVacationBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>Cargar Vacación</span>
+          </button>
+
+          <button id="exportPdfBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            <span>Exportar PDF</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Encabezado exclusivo para Impresión / PDF -->
+  <div id="printReportHeader" class="print-only px-8 pt-6 pb-4 border-b-2 border-slate-900">
+    <div class="flex items-start justify-between">
+      <div>
+        <p class="text-xs uppercase tracking-wider font-semibold text-slate-500">Reporte Operativo de Ausencias y Continuidad</p>
+        <h1 id="printCompanyTitle" class="text-2xl font-bold text-slate-900 mt-0.5">Operaciones del Sur S.A.</h1>
+        <p id="printFiltersSummary" class="text-xs text-slate-600 mt-1"></p>
+      </div>
+      <div class="text-right text-xs text-slate-600">
+        <p class="font-semibold text-slate-900">Vacaciones &amp; Operativa PWA</p>
+        <p id="printGeneratedDate"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenido Principal -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Tarjetas de KPIs Operativos -->
+    <section aria-label="Indicadores clave" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 print-break-inside-avoid">
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-soft print-shadow-none">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Plantilla Activa</span>
+          <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpiEmployeesCount" class="text-2xl sm:text-3xl font-bold text-slate-900">0</span>
+          <span id="kpiAreasCount" class="text-xs font-medium text-slate-500">en 0 áreas</span>
+        </div>
+        <p class="mt-1.5 text-xs text-slate-500">Cobertura operativa monitoreada</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-soft print-shadow-none">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Períodos Cargados</span>
+          <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpiVacationsCount" class="text-2xl sm:text-3xl font-bold text-slate-900">0</span>
+          <span id="kpiTotalDaysCount" class="text-xs font-medium text-indigo-600">0 días computados</span>
+        </div>
+        <p id="kpiDayModeHint" class="mt-1.5 text-xs text-slate-500">Modo: Días hábiles (Lun–Vie)</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-soft print-shadow-none">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Riesgo Operativo</span>
+          <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpiCriticalDays" class="text-2xl sm:text-3xl font-bold text-rose-600">0</span>
+          <span id="kpiWarningDays" class="text-xs font-medium text-amber-600">0 en precaución</span>
+        </div>
+        <p class="mt-1.5 text-xs text-slate-500">Días que superan o alcanzan umbral</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-soft print-shadow-none">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Saldo Disponible</span>
+          <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpiRemainingDays" class="text-2xl sm:text-3xl font-bold text-slate-900">0</span>
+          <span class="text-xs font-medium text-emerald-600">días restantes total</span>
+        </div>
+        <p class="mt-1.5 text-xs text-slate-500">Suma de días pendientes por tomar</p>
+      </div>
+    </section>
+
+    <!-- Barra de Filtros, Modo de Cómputo y Selector de Vista -->
+    <section aria-label="Filtros y vistas" class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-soft no-print">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Selector de Pestañas / Vistas -->
+        <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200/70 self-start flex-wrap">
+          <button type="button" data-tab="calendar" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-slate-900 shadow-xs">
+            Almanaque Mensual
+          </button>
+          <button type="button" data-tab="gantt" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all">
+            Cronograma / Gantt
+          </button>
+          <button type="button" data-tab="employees" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all">
+            Empleados y Vacaciones
+          </button>
+        </div>
+
+        <!-- Filtros rápidos -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-2.5 flex-wrap">
+          <select id="filterArea" aria-label="Filtrar por área" class="px-3 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 hover:bg-white border border-slate-200 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+            <option value="ALL">Todas las áreas</option>
+          </select>
+
+          <select id="filterEmployee" aria-label="Filtrar por empleado" class="px-3 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 hover:bg-white border border-slate-200 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+            <option value="ALL">Todos los empleados</option>
+          </select>
+
+          <select id="filterStatus" aria-label="Filtrar por estado" class="px-3 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 hover:bg-white border border-slate-200 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+            <option value="ALL">Todos los estados</option>
+            <option value="Aprobada">Aprobada</option>
+            <option value="Pendiente">Pendiente</option>
+            <option value="Solicitada">Solicitada</option>
+          </select>
+
+          <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 border border-slate-200 text-slate-700 font-medium cursor-pointer select-none hover:bg-white transition-colors">
+            <input id="filterAlertsOnly" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500" />
+            <span>Solo alertas / solapamientos</span>
+          </label>
+
+          <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200" title="Cómo se computan los días de vacaciones">
+            <button id="modeBusinessBtn" type="button" class="px-2.5 py-1.5 rounded-[10px] text-xs font-semibold bg-white text-slate-900 shadow-2xs transition-all">
+              Hábiles (L–V)
+            </button>
+            <button id="modeCalendarBtn" type="button" class="px-2.5 py-1.5 rounded-[10px] text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">
+              Corridos
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Grid Principal: Área de Vista Activa (8/12) + Panel de Riesgo Operativo & Datos (4/12) -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+
+      <!-- Columna Principal (8 columnas en xl) -->
+      <div class="xl:col-span-8 space-y-6">
+
+        <!-- VISTA 1: ALMANAQUE MENSUAL -->
+        <section id="view-calendar" class="view-section bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-soft print-shadow-none">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100 no-print">
+            <div>
+              <h2 id="calendarMonthTitle" class="text-lg sm:text-xl font-bold text-slate-900 capitalize">Mes Año</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Haz clic en cualquier día para inspeccionar cobertura, ausencias y solapamientos.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="prevMonthBtn" type="button" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 transition-colors" title="Mes anterior" aria-label="Mes anterior">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <button id="todayBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 hover:bg-slate-50 text-slate-700 transition-colors">
+                Hoy
+              </button>
+              <button id="nextMonthBtn" type="button" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 transition-colors" title="Mes siguiente" aria-label="Mes siguiente">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-xs text-slate-600 border-b border-slate-100">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+              OK / Normal
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+              Alerta / Precaución (alcanza umbral)
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>
+              Crítico / Riesgo Operativo (supera umbral o área sin cobertura)
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-slate-400">
+              <span class="w-2.5 h-2.5 rounded-sm bg-slate-200"></span>
+              Fin de semana
+            </span>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1.5 sm:gap-2 mt-4 text-center text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            <div>Lun</div>
+            <div>Mar</div>
+            <div>Mié</div>
+            <div>Jue</div>
+            <div>Vie</div>
+            <div class="text-slate-400">Sáb</div>
+            <div class="text-slate-400">Dom</div>
+          </div>
+
+          <div id="calendarGrid" class="grid grid-cols-7 gap-1.5 sm:gap-2 mt-2"></div>
+
+          <div id="selectedDayPanel" class="mt-6 pt-5 border-t border-slate-200/80">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+              <div>
+                <h3 id="selectedDayTitle" class="text-sm sm:text-base font-bold text-slate-900">Detalle del día</h3>
+                <p id="selectedDaySubtitle" class="text-xs text-slate-500"></p>
+              </div>
+              <span id="selectedDayStatusBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold self-start"></span>
+            </div>
+            <div id="selectedDayContent" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm"></div>
+          </div>
+        </section>
+
+        <!-- VISTA 2: CRONOGRAMA / GANTT -->
+        <section id="view-gantt" class="view-section hidden bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-soft print-shadow-none">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-slate-900">Cronograma / Gantt por Empleado y Área</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Visualiza barras horizontales de vacaciones para detectar solapamientos y carga por equipo.</p>
+            </div>
+            <div class="flex items-center gap-2 no-print">
+              <label for="ganttRangeSelect" class="text-xs font-medium text-slate-600">Horizonte:</label>
+              <select id="ganttRangeSelect" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-50 border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                <option value="currentMonth">Mes actual del almanaque</option>
+                <option value="next60">Próximos 60 días</option>
+                <option value="year2026">Año 2026 completo</option>
+                <option value="year2027">Año 2027 completo</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="ganttContainer" class="mt-4 overflow-x-auto"></div>
+        </section>
+
+        <!-- VISTA 3: EMPLEADOS Y VACACIONES -->
+        <section id="view-employees" class="view-section hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-soft print-shadow-none">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <h2 class="text-lg sm:text-xl font-bold text-slate-900">Gestión de Empleados</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Administra áreas libres, puestos, cupo anual de días y saldo disponible.</p>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap no-print">
+                <button id="openAreasManagerBtn2" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors">
+                  Administrar Áreas
+                </button>
+                <button id="openNewEmployeeBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                  </svg>
+                  Nuevo Empleado
+                </button>
+              </div>
+            </div>
+
+            <div id="employeesTableWrapper" class="mt-4 overflow-x-auto"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-soft print-shadow-none">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Períodos de Vacaciones Cargados</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Listado ordenado cronológicamente con cómputo de días y estado de aprobación.</p>
+              </div>
+              <button id="openNewVacationBtn2" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition-colors self-start no-print">
+                + Agregar período
+              </button>
+            </div>
+
+            <div id="vacationsTableWrapper" class="mt-4 overflow-x-auto"></div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Columna Lateral: Panel de Riesgo Operativo + Respaldo / Datos (4 columnas en xl) -->
+      <aside class="xl:col-span-4 space-y-6">
+
+        <section aria-label="Riesgo operativo" class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-soft print-shadow-none">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div>
+              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <span>Riesgo Operativo</span>
+                <span id="riskBadgeCount" class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">0</span>
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">Solapamientos, picos de ausencia y ventanas sugeridas.</p>
+            </div>
+            <button id="openThresholdModalBtn2" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 no-print">
+              Configurar
+            </button>
+          </div>
+
+          <div id="activeThresholdsSummary" class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-600 space-y-1"></div>
+
+          <div class="mt-4">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">Rangos críticos o con alerta</h3>
+            <div id="riskConflictsList" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="mt-5 pt-4 border-t border-slate-100">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Ventanas alternativas sugeridas</h3>
+            <p class="text-[11px] text-slate-500 mb-2.5">Períodos próximos con menor ausentismo y cobertura preservada:</p>
+            <div id="suggestedWindowsList" class="space-y-2"></div>
+          </div>
+        </section>
+
+        <section aria-label="Datos y respaldo" class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-soft no-print">
+          <h2 class="text-sm font-bold text-slate-900">Datos, Respaldo y Modo Demo</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Los cambios se guardan automáticamente en este navegador (<code class="text-slate-700">localStorage</code>).</p>
+
+          <div class="grid grid-cols-2 gap-2 mt-4">
+            <button id="exportJsonBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Exportar JSON
+            </button>
+
+            <label class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              Importar JSON
+              <input id="importJsonInput" type="file" accept="application/json,.json" class="hidden" />
+            </label>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            <button id="loadSampleBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/70 transition-colors">
+              Cargar ejemplo
+            </button>
+            <button id="clearAllDataBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/70 transition-colors">
+              Limpiar todo
+            </button>
+          </div>
+        </section>
+
+        <!-- Panel Opcional de Sincronización Compartida (Sala / Equipo en Tiempo Real) -->
+        <section aria-label="Sincronización compartida" class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-soft no-print">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Edición Compartida (2+ Personas)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Opcional: sincronizá un mismo espacio de trabajo en tiempo real o usá solo el modo local.</p>
+            </div>
+            <span id="syncStatusPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">Modo Local</span>
+          </div>
+
+          <div class="mt-3 space-y-2.5 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label for="syncRoomCode" class="block text-[11px] font-semibold text-slate-700 mb-1">Código de sala / equipo</label>
+                <input id="syncRoomCode" type="text" placeholder="Ej. equipo-operaciones-2026" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+              </div>
+              <div>
+                <label for="syncApiKey" class="block text-[11px] font-semibold text-slate-700 mb-1">Firebase API Key</label>
+                <input id="syncApiKey" type="password" placeholder="AIzaSy..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label for="syncProjectId" class="block text-[11px] font-semibold text-slate-700 mb-1">Firebase Project ID</label>
+                <input id="syncProjectId" type="text" placeholder="mi-proyecto-firebase" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+              </div>
+              <div>
+                <label for="syncAppId" class="block text-[11px] font-semibold text-slate-700 mb-1">Firebase App ID</label>
+                <input id="syncAppId" type="text" placeholder="1:123456:web:abcdef" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <span id="syncUserIdInfo" class="text-[11px] text-slate-500 truncate">Sin conexión remota activa</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="disconnectSyncBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                  Solo Local
+                </button>
+                <button id="connectSyncBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">
+                  Conectar Sala
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </aside>
+    </div>
+
+    <!-- Sección de Resumen Imprimible / PDF -->
+    <section id="printSummarySection" class="print-only bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
+      <div>
+        <h2 class="text-lg font-bold text-slate-900">Resumen de Saldo Anual por Empleado</h2>
+        <div id="printEmployeesTable" class="mt-3"></div>
+      </div>
+      <div>
+        <h2 class="text-lg font-bold text-slate-900">Detalle Cronológico de Vacaciones</h2>
+        <div id="printVacationsTable" class="mt-3"></div>
+      </div>
+      <div>
+        <h2 class="text-lg font-bold text-slate-900">Alertas y Solapamientos Detectados</h2>
+        <div id="printConflictsList" class="mt-3"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL 1: Alta / Edición de Empleado (con Combo Editable de Área + Sugerencias + Creación Inline) -->
+  <div id="employeeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="employeeModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-card max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 id="employeeModalTitle" class="text-base font-bold text-slate-900">Nuevo Empleado</h3>
+        <button type="button" data-close-modal="employeeModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="employeeForm" class="mt-4 space-y-4">
+        <input type="hidden" id="empId" />
+
+        <div>
+          <label for="empName" class="block text-xs font-semibold text-slate-700 mb-1">Nombre completo *</label>
+          <input id="empName" type="text" required placeholder="Ej. Valentina Gómez" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+        </div>
+
+        <!-- Combo Box Editable de Área / Equipo con Autocompletado, Sugerencias y Creación Rápida -->
+        <div class="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/80 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="empArea" class="block text-xs font-bold text-slate-800">Área / Equipo *</label>
+            <button id="toggleInlineNewAreaBtn" type="button" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700">
+              + Nueva área
+            </button>
+          </div>
+
+          <div class="relative">
+            <input
+              id="empArea"
+              name="empArea"
+              type="text"
+              required
+              autocomplete="off"
+              placeholder="Escribí o elegí un área (ej. Calidad, Turno Noche, RRHH)..."
+              class="w-full px-3 py-2 rounded-xl text-sm bg-white border border-slate-200 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            />
+          </div>
+
+          <!-- Chips de áreas existentes para selección inmediata con 1 clic -->
+          <div>
+            <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Áreas disponibles (clic para asignar):
+            </span>
+            <div id="empAreaSuggestions" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Sub-panel inline opcional para crear un área con umbral propio al instante -->
+          <div id="inlineNewAreaPanel" class="hidden pt-2 border-t border-slate-200/80 space-y-2">
+            <p class="text-[11px] font-semibold text-indigo-900">Crear área nueva y asignarla:</p>
+            <div class="flex items-center gap-2">
+              <input id="inlineNewAreaName" type="text" placeholder="Nombre del área..." class="flex-1 px-2.5 py-1.5 rounded-lg text-xs bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+              <div class="flex items-center gap-1" title="Máximo de ausentes simultáneos en esta área">
+                <span class="text-[11px] text-slate-600">Máx:</span>
+                <input id="inlineNewAreaMax" type="number" min="1" max="30" value="1" class="w-14 px-2 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-center" />
+              </div>
+              <button id="confirmInlineNewAreaBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">
+                Crear
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label for="empRole" class="block text-xs font-semibold text-slate-700 mb-1">Puesto / Rol *</label>
+          <input id="empRole" type="text" required placeholder="Ej. Coordinador de Turno" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="empQuota" class="block text-xs font-semibold text-slate-700 mb-1">Cupo anual (días) *</label>
+            <input id="empQuota" type="number" min="1" max="90" required value="14" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          </div>
+
+          <div>
+            <label for="empColor" class="block text-xs font-semibold text-slate-700 mb-1">Color distintivo</label>
+            <div class="flex items-center gap-2">
+              <input id="empColor" type="color" value="#4f46e5" class="h-10 w-14 rounded-lg border border-slate-200 cursor-pointer bg-white p-0.5" />
+              <span class="text-xs text-slate-500">Para almanaque y Gantt</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" data-close-modal="employeeModal" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+            Cancelar
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs">
+            Guardar Empleado
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Administrador de Áreas / Equipos (Crear, Renombrar, Umbral y Eliminar) -->
+  <div id="areasManagerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="areasManagerModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-xl w-full p-6 shadow-card max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 id="areasManagerModalTitle" class="text-base font-bold text-slate-900">Administrar Áreas y Equipos</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Creá nuevas áreas, renombrá existentes o ajustá su máximo de ausentes simultáneos.</p>
+        </div>
+        <button type="button" data-close-modal="areasManagerModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Formulario para agregar nueva área -->
+      <form id="createAreaForm" class="mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
+        <div class="flex-1">
+          <label for="newAreaNameInput" class="block text-xs font-semibold text-slate-700 mb-1">Nueva área</label>
+          <input id="newAreaNameInput" type="text" required placeholder="Ej. Mantenimiento, Ingeniería, Atención..." class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+        </div>
+        <div class="w-full sm:w-28">
+          <label for="newAreaMaxInput" class="block text-xs font-semibold text-slate-700 mb-1">Máx. ausentes</label>
+          <input id="newAreaMaxInput" type="number" min="1" max="30" required value="1" class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+        </div>
+        <button type="submit" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs whitespace-nowrap">
+          + Agregar Área
+        </button>
+      </form>
+
+      <!-- Lista editable de áreas existentes -->
+      <div id="areasManagerList" class="mt-4 space-y-2.5"></div>
+
+      <div class="flex items-center justify-end gap-2 pt-4 mt-4 border-t border-slate-100">
+        <button type="button" data-close-modal="areasManagerModal" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white">
+          Listo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Alta / Edición de Período de Vacaciones -->
+  <div id="vacationModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="vacationModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 shadow-card">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 id="vacationModalTitle" class="text-base font-bold text-slate-900">Cargar Período de Vacaciones</h3>
+        <button type="button" data-close-modal="vacationModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="vacationForm" class="mt-4 space-y-4">
+        <input type="hidden" id="vacId" />
+
+        <div>
+          <label for="vacEmployeeId" class="block text-xs font-semibold text-slate-700 mb-1">Empleado *</label>
+          <select id="vacEmployeeId" required class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"></select>
+          <p id="vacEmployeeBalanceHint" class="text-xs text-slate-500 mt-1"></p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="vacStartDate" class="block text-xs font-semibold text-slate-700 mb-1">Fecha inicio *</label>
+            <input id="vacStartDate" type="date" required class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          </div>
+
+          <div>
+            <label for="vacEndDate" class="block text-xs font-semibold text-slate-700 mb-1">Fecha fin *</label>
+            <input id="vacEndDate" type="date" required class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="vacStatus" class="block text-xs font-semibold text-slate-700 mb-1">Estado *</label>
+            <select id="vacStatus" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+              <option value="Aprobada">Aprobada</option>
+              <option value="Pendiente">Pendiente</option>
+              <option value="Solicitada">Solicitada</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Cómputo estimado</label>
+            <div id="vacComputedPreview" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 border border-slate-200 text-slate-700">
+              0 días
+            </div>
+          </div>
+        </div>
+
+        <div id="vacFormValidationBox" class="hidden p-3 rounded-xl text-xs border"></div>
+
+        <div>
+          <label for="vacNote" class="block text-xs font-semibold text-slate-700 mb-1">Nota / Cobertura asignada (opcional)</label>
+          <input id="vacNote" type="text" placeholder="Ej. Cubre turno Martín Suárez" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" data-close-modal="vacationModal" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+            Cancelar
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs">
+            Guardar Vacación
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Configuración de Umbrales Operativos -->
+  <div id="thresholdModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="thresholdModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 shadow-card max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 id="thresholdModalTitle" class="text-base font-bold text-slate-900">Umbrales de Continuidad Operativa</h3>
+        <button type="button" data-close-modal="thresholdModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="thresholdForm" class="mt-4 space-y-4">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+          <label for="globalMaxAbsent" class="block text-xs font-bold text-slate-800">
+            Máximo de ausencias simultáneas en toda la empresa
+          </label>
+          <p class="text-[11px] text-slate-500 mt-0.5 mb-2">
+            Alcanzar este valor dispara <strong>Alerta</strong>; superarlo dispara <strong>Riesgo Crítico</strong>.
+          </p>
+          <input id="globalMaxAbsent" type="number" min="1" max="50" required class="w-28 px-3 py-1.5 rounded-xl text-sm font-semibold bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold text-slate-800 mb-1">Máximo simultáneo por área / equipo</h4>
+          <p class="text-[11px] text-slate-500 mb-3">
+            Si un área supera su máximo o queda con 0 personas operativas, se marca como <strong>Crítico</strong>.
+          </p>
+          <div id="areaThresholdsInputs" class="space-y-2.5"></div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" data-close-modal="thresholdModal" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+            Cancelar
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white">
+            Aplicar Umbrales
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 5: Edición Rápida de Nombre de Empresa -->
+  <div id="companyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="companyModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-6 shadow-card">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 id="companyModalTitle" class="text-base font-bold text-slate-900">Nombre de la Empresa</h3>
+        <button type="button" data-close-modal="companyModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="companyForm" class="mt-4 space-y-4">
+        <div>
+          <label for="companyNameInput" class="block text-xs font-semibold text-slate-700 mb-1">Razón social o nombre comercial</label>
+          <input id="companyNameInput" type="text" required class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="companyModal" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 6: Confirmación Elegante -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-6 shadow-card">
+      <h3 id="confirmModalTitle" class="text-base font-bold text-slate-900">Confirmar acción</h3>
+      <p id="confirmModalMessage" class="text-xs sm:text-sm text-slate-600 mt-2"></p>
+      <div class="flex items-center justify-end gap-2 mt-5 pt-3 border-t border-slate-100">
+        <button id="confirmCancelBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+          Cancelar
+        </button>
+        <button id="confirmAcceptBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lógica Completa de la PWA, Áreas Libres, Almanaque, Riesgo Operativo y Exportación PDF -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInAnonymously, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import { getFirestore, doc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONFIGURACIÓN PWA DINÁMICA (MANIFEST + SERVICE WORKER EN BLOB)
+      // =========================================================================
+      function setupDynamicPWA() {
+        try {
+          const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="#0f172a"/><rect x="20" y="24" width="56" height="52" rx="8" fill="#ffffff"/><path d="M20 38h56" stroke="#e2e8f0" stroke-width="3"/><circle cx="34" cy="31" r="3" fill="#0f172a"/><circle cx="62" cy="31" r="3" fill="#0f172a"/><path d="M36 56l8 8 16-16" fill="none" stroke="#4f46e5" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+          const iconDataUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+          const manifestObj = {
+            name: 'Vacaciones & Operativa PWA',
+            short_name: 'Vacaciones PWA',
+            description: 'Gestión de vacaciones del personal y prevención de cortes operativos con exportación a PDF.',
+            start_url: './',
+            display: 'standalone',
+            background_color: '#f8fafc',
+            theme_color: '#0f172a',
+            lang: 'es',
+            icons: [
+              {
+                src: iconDataUri,
+                sizes: '96x96 192x192 512x512',
+                type: 'image/svg+xml',
+                purpose: 'any maskable'
+              }
+            ]
+          };
+
+          const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+          const manifestUrl = URL.createObjectURL(manifestBlob);
+          const manifestLink = document.createElement('link');
+          manifestLink.rel = 'manifest';
+          manifestLink.href = manifestUrl;
+          document.head.appendChild(manifestLink);
+
+          if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+            const swCode = `
+              const CACHE_NAME = 'vacaciones-operativa-v1';
+              self.addEventListener('install', (event) => {
+                self.skipWaiting();
+                event.waitUntil(
+                  caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {}))
+                );
+              });
+              self.addEventListener('activate', (event) => {
+                event.waitUntil(
+                  caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+                );
+                self.clients.claim();
+              });
+              self.addEventListener('fetch', (event) => {
+                if (event.request.method !== 'GET') return;
+                event.respondWith(
+                  caches.match(event.request).then((cached) => {
+                    return cached || fetch(event.request).then((response) => {
+                      if (response && response.status === 200 && response.type === 'basic') {
+                        const clone = response.clone();
+                        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+                      }
+                      return response;
+                    }).catch(() => cached);
+                  })
+                );
+              });
+            `;
+            const swBlob = new Blob([swCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(swBlob);
+            navigator.serviceWorker.register(swUrl).then(() => {
+              updatePwaBadge(navigator.onLine ? 'Offline listo' : 'Modo sin conexión');
+            }).catch(() => {
+              updatePwaBadge(navigator.onLine ? 'PWA activa' : 'Modo sin conexión');
+            });
+          } else {
+            updatePwaBadge(navigator.onLine ? 'PWA activa' : 'Modo sin conexión');
+          }
+
+          window.addEventListener('online', () => {
+            updatePwaBadge('Offline listo');
+            showToast('Conexión restablecida. Datos sincronizados localmente.', 'success');
+          });
+          window.addEventListener('offline', () => {
+            updatePwaBadge('Modo sin conexión');
+            showToast('Estás sin conexión. La aplicación sigue funcionando local y offline.', 'warning');
+          });
+
+          let deferredPrompt = null;
+          const installBtn = document.getElementById('installPwaBtn');
+          window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            if (installBtn) {
+              installBtn.classList.remove('hidden');
+              installBtn.classList.add('inline-flex');
+            }
+          });
+
+          if (installBtn) {
+            installBtn.addEventListener('click', async () => {
+              if (!deferredPrompt) return;
+              deferredPrompt.prompt();
+              const choice = await deferredPrompt.userChoice;
+              deferredPrompt = null;
+              installBtn.classList.add('hidden');
+              installBtn.classList.remove('inline-flex');
+              if (choice && choice.outcome === 'accepted') {
+                showToast('Aplicación instalada en tu dispositivo.', 'success');
+              }
+            });
+          }
+        } catch (err) {
+          console.error('Error configurando PWA:', err);
+        }
+      }
+
+      function updatePwaBadge(text) {
+        const el = document.getElementById('pwaStatusText');
+        if (el) el.textContent = text;
+      }
+
+      // =========================================================================
+      // 2. ESTADO INICIAL VACÍO Y PERSISTENTE EN LOCALSTORAGE
+      // =========================================================================
+      const STORAGE_KEY = 'vacaciones_operativa_pwa_state_v3';
+
+      function createEmptyState() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth();
+
+        return {
+          companyName: 'Mi Empresa',
+          dayMode: 'business',
+          activeTab: 'calendar',
+          ganttRange: 'currentMonth',
+          currentMonthDate: toIsoDate(new Date(year, month, 1)),
+          selectedDateStr: toIsoDate(now),
+          filters: {
+            area: 'ALL',
+            employeeId: 'ALL',
+            status: 'ALL',
+            alertsOnly: false
+          },
+          areasCatalog: [],
+          thresholds: {
+            globalMax: 2,
+            byArea: {}
+          },
+          employees: [],
+          vacations: [],
+          sharedSync: {
+            enabled: false,
+            roomCode: '',
+            apiKey: '',
+            projectId: '',
+            appId: ''
+          }
+        };
+      }
+
+      function createSampleData() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth();
+        const fmt = (y, m, d) => toIsoDate(new Date(y, m, d));
+
+        return {
+          ...createEmptyState(),
+          companyName: 'Operaciones del Sur S.A.',
+          areasCatalog: ['Operaciones', 'Ventas', 'Administración', 'Logística', 'Soporte'],
+          thresholds: {
+            globalMax: 2,
+            byArea: {
+              'Operaciones': 1,
+              'Ventas': 1,
+              'Administración': 1,
+              'Logística': 1,
+              'Soporte': 1
+            }
+          },
+          employees: [
+            { id: 'emp-1', name: 'Lucía Fernández', area: 'Operaciones', role: 'Jefa de Operaciones', annualQuota: 21, color: '#4f46e5' },
+            { id: 'emp-2', name: 'Martín Suárez', area: 'Operaciones', role: 'Supervisor de Turno', annualQuota: 14, color: '#0ea5e9' },
+            { id: 'emp-3', name: 'Camila Pereyra', area: 'Ventas', role: 'Ejecutiva de Cuentas', annualQuota: 14, color: '#10b981' },
+            { id: 'emp-4', name: 'Sofía Morales', area: 'Administración', role: 'Analista Contable', annualQuota: 21, color: '#8b5cf6' }
+          ],
+          vacations: [
+            {
+              id: 'vac-1',
+              employeeId: 'emp-1',
+              startDate: fmt(year, month, 18),
+              endDate: fmt(year, month, 26),
+              status: 'Aprobada',
+              note: 'Cobertura coordinada con Martín Suárez'
+            },
+            {
+              id: 'vac-2',
+              employeeId: 'emp-2',
+              startDate: fmt(year, month, 21),
+              endDate: fmt(year, month, 28),
+              status: 'Solicitada',
+              note: 'Superposición de prueba en Operaciones'
+            }
+          ]
+        };
+      }
+
+      let state = loadState();
+      let remoteUnsubscribe = null;
+      let currentRemoteUser = null;
+      let isApplyingRemoteSnapshot = false;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const empty = createEmptyState();
+          if (!raw) return empty;
+          const parsed = JSON.parse(raw);
+
+          const mergedAreas = new Set([
+            ...(Array.isArray(parsed.areasCatalog) ? parsed.areasCatalog : []),
+            ...(Array.isArray(parsed.employees) ? parsed.employees.map((e) => e.area) : []),
+            ...Object.keys(parsed.thresholds?.byArea || {})
+          ].filter((a) => typeof a === 'string' && a.trim().length > 0).map((a) => a.trim()));
+
+          return {
+            ...empty,
+            ...parsed,
+            areasCatalog: Array.from(mergedAreas),
+            filters: { ...empty.filters, ...(parsed.filters || {}) },
+            thresholds: {
+              globalMax: parsed.thresholds?.globalMax ?? empty.thresholds.globalMax,
+              byArea: { ...(parsed.thresholds?.byArea || {}) }
+            },
+            employees: Array.isArray(parsed.employees) ? parsed.employees : [],
+            vacations: Array.isArray(parsed.vacations) ? parsed.vacations : [],
+            sharedSync: { ...empty.sharedSync, ...(parsed.sharedSync || {}) }
+          };
+        } catch (err) {
+          console.error('Error leyendo localStorage:', err);
+          return createEmptyState();
+        }
+      }
+
+      function saveState(pushRemote = true) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.error('Error guardando en localStorage:', err);
+          showToast('No se pudo guardar en localStorage.', 'error');
+        }
+        if (pushRemote && !isApplyingRemoteSnapshot && state.sharedSync?.enabled) {
+          pushStateToFirestore();
+        }
+      }
+
+      // =========================================================================
+      // 2B. SINCRONIZACIÓN COMPARTIDA OPCIONAL CON FIRESTORE
+      // =========================================================================
+      function sanitizeRoomId(code) {
+        return String(code || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'sala-principal';
+      }
+
+      function getSharedDocRef(db, roomCode) {
+        const appId = (state.sharedSync.appId || '').trim() || (typeof __app_id !== 'undefined' ? __app_id : 'vacaciones-operativa-pwa');
+        const roomId = sanitizeRoomId(roomCode);
+        return doc(db, 'artifacts', appId, 'public', 'data', 'workspaces', roomId);
+      }
+
+      let remoteDbInstance = null;
+
+      async function connectSharedWorkspace(showFeedback = true) {
+        const roomCode = normalizeAreaName(document.getElementById('syncRoomCode')?.value || state.sharedSync.roomCode);
+        const apiKey = (document.getElementById('syncApiKey')?.value || state.sharedSync.apiKey || '').trim();
+        const projectId = (document.getElementById('syncProjectId')?.value || state.sharedSync.projectId || '').trim();
+        const appId = (document.getElementById('syncAppId')?.value || state.sharedSync.appId || '').trim();
+
+        if (!roomCode || !apiKey || !projectId) {
+          if (showFeedback) {
+            showToast('Completá Código de sala, Firebase API Key y Project ID para conectar.', 'warning');
+          }
+          return;
+        }
+
+        state.sharedSync = { enabled: true, roomCode, apiKey, projectId, appId };
+        saveState(false);
+        updateSyncUI('Conectando...', 'bg-amber-100 text-amber-800');
+
+        try {
+          const firebaseConfig = {
+            apiKey,
+            projectId,
+            authDomain: `${projectId}.firebaseapp.com`,
+            storageBucket: `${projectId}.appspot.com`,
+            ...(appId ? { appId } : {})
+          };
+
+          const appInstance = initializeApp(firebaseConfig, `shared-sync-${sanitizeRoomId(roomCode)}`);
+          const auth = getAuth(appInstance);
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+          currentRemoteUser = auth.currentUser;
+          if (!currentRemoteUser) {
+            throw new Error('No se pudo autenticar en Firebase.');
+          }
+
+          remoteDbInstance = getFirestore(appInstance);
+          if (remoteUnsubscribe) {
+            remoteUnsubscribe();
+            remoteUnsubscribe = null;
+          }
+
+          const docRef = getSharedDocRef(remoteDbInstance, roomCode);
+          setText('syncUserIdInfo', `Sala: ${sanitizeRoomId(roomCode)} · UID: ${currentRemoteUser.uid}`);
+          updateSyncUI('Sincronizado', 'bg-emerald-100 text-emerald-800');
+
+          remoteUnsubscribe = onSnapshot(
+            docRef,
+            (snap) => {
+              if (!snap.exists()) {
+                pushStateToFirestore();
+                return;
+              }
+              const remoteData = snap.data();
+              if (!remoteData || typeof remoteData !== 'object') return;
+
+              isApplyingRemoteSnapshot = true;
+              const prevSync = { ...state.sharedSync };
+              const empty = createEmptyState();
+              state = {
+                ...empty,
+                ...(remoteData.payload || {}),
+                sharedSync: prevSync
+              };
+              try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              } catch (_) {}
+              renderAll();
+              isApplyingRemoteSnapshot = false;
+            },
+            (err) => {
+              console.error('Error en onSnapshot de sala compartida:', err);
+              updateSyncUI('Error sync', 'bg-rose-100 text-rose-800');
+              if (showFeedback) {
+                showToast('Error al escuchar la sala compartida. Revisá credenciales o reglas.', 'error');
+              }
+            }
+          );
+
+          if (showFeedback) {
+            showToast(`Conectado a la sala "${sanitizeRoomId(roomCode)}".`, 'success');
+          }
+        } catch (err) {
+          console.error('Error conectando sala compartida:', err);
+          updateSyncUI('Error sync', 'bg-rose-100 text-rose-800');
+          if (showFeedback) {
+            showToast('No se pudo conectar a Firebase. Verificá los datos ingresados.', 'error');
+          }
+        }
+      }
+
+      async function pushStateToFirestore() {
+        if (!state.sharedSync?.enabled || !remoteDbInstance || !currentRemoteUser) return;
+        try {
+          const { sharedSync, ...serializableState } = state;
+          const docRef = getSharedDocRef(remoteDbInstance, sharedSync.roomCode);
+          await setDoc(docRef, {
+            updatedAt: new Date().toISOString(),
+            updatedBy: currentRemoteUser.uid,
+            payload: serializableState
+          }, { merge: true });
+        } catch (err) {
+          console.error('Error guardando en Firestore:', err);
+        }
+      }
+
+      function disconnectSharedWorkspace() {
+        if (remoteUnsubscribe) {
+          remoteUnsubscribe();
+          remoteUnsubscribe = null;
+        }
+        remoteDbInstance = null;
+        currentRemoteUser = null;
+        state.sharedSync.enabled = false;
+        saveState(false);
+        setText('syncUserIdInfo', 'Sin conexión remota activa (solo local)');
+        updateSyncUI('Modo Local', 'bg-slate-100 text-slate-700');
+        showToast('Modo local activado. Los cambios quedan solo en este navegador.', 'info');
+      }
+
+      function updateSyncUI(label, badgeClasses) {
+        const pill = document.getElementById('syncStatusPill');
+        if (pill) {
+          pill.textContent = label;
+          pill.className = `px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeClasses}`;
+        }
+      }
+
+      function hydrateSyncInputs() {
+        const s = state.sharedSync || {};
+        const roomInp = document.getElementById('syncRoomCode');
+        const keyInp = document.getElementById('syncApiKey');
+        const projInp = document.getElementById('syncProjectId');
+        const appInp = document.getElementById('syncAppId');
+        if (roomInp) roomInp.value = s.roomCode || '';
+        if (keyInp) keyInp.value = s.apiKey || '';
+        if (projInp) projInp.value = s.projectId || '';
+        if (appInp) appInp.value = s.appId || '';
+        if (!s.enabled) {
+          updateSyncUI('Modo Local', 'bg-slate-100 text-slate-700');
+          setText('syncUserIdInfo', 'Sin conexión remota activa');
+        }
+      }
+
+      // =========================================================================
+      // 3. UTILIDADES DE FECHAS, ÁREAS Y CÁLCULO DE DÍAS
+      // =========================================================================
+      function toIsoDate(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function parseIsoDate(isoStr) {
+        if (!isoStr || typeof isoStr !== 'string') return null;
+        const parts = isoStr.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return null;
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+
+      function formatReadableDate(isoStr) {
+        const dt = parseIsoDate(isoStr);
+        if (!dt) return isoStr || '-';
+        return dt.toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' });
+      }
+
+      function isWeekend(dateObj) {
+        const day = dateObj.getDay();
+        return day === 0 || day === 6;
+      }
+
+      function calculatePeriodDays(startStr, endStr, mode = state.dayMode) {
+        const start = parseIsoDate(startStr);
+        const end = parseIsoDate(endStr);
+        if (!start || !end || end < start) return 0;
+
+        let count = 0;
+        const cursor = new Date(start.getTime());
+        while (cursor <= end) {
+          if (mode === 'calendar' || !isWeekend(cursor)) {
+            count++;
+          }
+          cursor.setDate(cursor.getDate() + 1);
+        }
+        return count;
+      }
+
+      function getEmployeeById(id) {
+        return state.employees.find((e) => e.id === id) || null;
+      }
+
+      /**
+       * Normaliza un nombre de área (colapsa espacios múltiples, recorta extremos).
+       */
+      function normalizeAreaName(raw) {
+        return String(raw || '').replace(/\s+/g, ' ').trim();
+      }
+
+      /**
+       * Asegura que un área exista en areasCatalog y tenga umbral configurado.
+       */
+      function ensureAreaRegistered(areaName, maxAbsent = 1) {
+        const clean = normalizeAreaName(areaName);
+        if (!clean) return '';
+        if (!Array.isArray(state.areasCatalog)) state.areasCatalog = [];
+        const existing = state.areasCatalog.find((a) => a.toLowerCase() === clean.toLowerCase());
+        const canonical = existing || clean;
+        if (!existing) {
+          state.areasCatalog.push(canonical);
+        }
+        if (typeof state.thresholds.byArea[canonical] !== 'number' || state.thresholds.byArea[canonical] < 1) {
+          state.thresholds.byArea[canonical] = Math.max(1, parseInt(maxAbsent, 10) || 1);
+        }
+        return canonical;
+      }
+
+      function getAllAreas() {
+        const set = new Set();
+        (state.areasCatalog || []).forEach((a) => {
+          const c = normalizeAreaName(a);
+          if (c) set.add(c);
+        });
+        state.employees.forEach((e) => {
+          const c = normalizeAreaName(e.area);
+          if (c) set.add(c);
+        });
+        Object.keys(state.thresholds.byArea || {}).forEach((a) => {
+          const c = normalizeAreaName(a);
+          if (c) set.add(c);
+        });
+        return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
+      }
+
+      function getAreaThreshold(area) {
+        const clean = normalizeAreaName(area);
+        const val = state.thresholds.byArea?.[clean];
+        return typeof val === 'number' && val >= 1 ? val : 1;
+      }
+
+      // =========================================================================
+      // 4. MOTOR DE ANÁLISIS OPERATIVO, SOLAPAMIENTOS Y SUGERENCIAS
+      // =========================================================================
+      function getFilteredVacations() {
+        return state.vacations.filter((v) => {
+          const emp = getEmployeeById(v.employeeId);
+          if (!emp) return false;
+          if (state.filters.area !== 'ALL' && emp.area !== state.filters.area) return false;
+          if (state.filters.employeeId !== 'ALL' && v.employeeId !== state.filters.employeeId) return false;
+          if (state.filters.status !== 'ALL' && v.status !== state.filters.status) return false;
+          return true;
+        });
+      }
+
+      function evaluateDay(dateStr) {
+        const dt = parseIsoDate(dateStr);
+        const weekend = dt ? isWeekend(dt) : false;
+
+        const absentEmployees = [];
+        for (const vac of state.vacations) {
+          if (dateStr >= vac.startDate && dateStr <= vac.endDate) {
+            const emp = getEmployeeById(vac.employeeId);
+            if (emp) {
+              absentEmployees.push({
+                employee: emp,
+                vacation: vac
+              });
+            }
+          }
+        }
+
+        const absentIds = new Set(absentEmployees.map((x) => x.employee.id));
+        const workingEmployees = state.employees.filter((e) => !absentIds.has(e.id));
+
+        const areas = getAllAreas();
+        const areaStats = {};
+        const reasons = [];
+        let isCritical = false;
+        let isWarning = false;
+
+        for (const area of areas) {
+          const areaTotal = state.employees.filter((e) => e.area === area).length;
+          const areaAbsent = absentEmployees.filter((x) => x.employee.area === area);
+          const areaAbsentCount = areaAbsent.length;
+          const areaRemaining = Math.max(0, areaTotal - areaAbsentCount);
+          const areaMax = getAreaThreshold(area);
+
+          areaStats[area] = {
+            total: areaTotal,
+            absentCount: areaAbsentCount,
+            remaining: areaRemaining,
+            maxAllowed: areaMax,
+            absentList: areaAbsent
+          };
+
+          if (!weekend && areaTotal > 0) {
+            if (areaAbsentCount > areaMax) {
+              isCritical = true;
+              reasons.push(`${area}: ${areaAbsentCount} ausentes (máx. ${areaMax})`);
+            } else if (areaRemaining === 0) {
+              isCritical = true;
+              reasons.push(`${area}: 0% cobertura (área sin personal)`);
+            } else if (areaAbsentCount === areaMax && areaAbsentCount > 0) {
+              isWarning = true;
+              reasons.push(`${area}: al límite (${areaAbsentCount}/${areaMax})`);
+            }
+          }
+        }
+
+        const totalAbsent = absentEmployees.length;
+        const globalMax = state.thresholds.globalMax || 2;
+
+        if (!weekend) {
+          if (totalAbsent > globalMax) {
+            isCritical = true;
+            reasons.unshift(`Global: ${totalAbsent} ausentes (máx. ${globalMax})`);
+          } else if (totalAbsent === globalMax && totalAbsent > 0) {
+            isWarning = true;
+            reasons.unshift(`Global: al límite (${totalAbsent}/${globalMax})`);
+          }
+        }
+
+        const matchingFiltered = absentEmployees.filter((item) => {
+          if (state.filters.area !== 'ALL' && item.employee.area !== state.filters.area) return false;
+          if (state.filters.employeeId !== 'ALL' && item.employee.id !== state.filters.employeeId) return false;
+          if (state.filters.status !== 'ALL' && item.vacation.status !== state.filters.status) return false;
+          return true;
+        });
+
+        let level = 'ok';
+        if (isCritical) level = 'critical';
+        else if (isWarning) level = 'warning';
+
+        return {
+          dateStr,
+          isWeekend: weekend,
+          absentEmployees,
+          matchingFiltered,
+          workingEmployees,
+          areaStats,
+          level,
+          reasons
+        };
+      }
+
+      function computeRiskRanges() {
+        const filteredVacs = getFilteredVacations();
+        if (filteredVacs.length === 0) return [];
+
+        let minDate = null;
+        let maxDate = null;
+        for (const v of filteredVacs) {
+          if (!minDate || v.startDate < minDate) minDate = v.startDate;
+          if (!maxDate || v.endDate > maxDate) maxDate = v.endDate;
+        }
+
+        const startDt = parseIsoDate(minDate);
+        const endDt = parseIsoDate(maxDate);
+        if (!startDt || !endDt) return [];
+
+        const riskyDays = [];
+        const cursor = new Date(startDt.getTime());
+        while (cursor <= endDt) {
+          const iso = toIsoDate(cursor);
+          const evalDay = evaluateDay(iso);
+          const hasMatching = evalDay.matchingFiltered.length > 0;
+          if (hasMatching && (evalDay.level === 'critical' || evalDay.level === 'warning')) {
+            riskyDays.push(evalDay);
+          }
+          cursor.setDate(cursor.getDate() + 1);
+        }
+
+        if (riskyDays.length === 0) return [];
+
+        const ranges = [];
+        let current = null;
+
+        for (const day of riskyDays) {
+          const empNames = day.absentEmployees.map((x) => `${x.employee.name} (${x.employee.area})`).join(', ');
+          const signature = `${day.level}|${empNames}|${day.reasons.join(';')}`;
+
+          const prevDt = current ? parseIsoDate(current.endDate) : null;
+          const isNextDay = prevDt ? (toIsoDate(new Date(prevDt.getFullYear(), prevDt.getMonth(), prevDt.getDate() + 1)) === day.dateStr) : false;
+
+          if (current && current.signature === signature && isNextDay) {
+            current.endDate = day.dateStr;
+            current.daysCount += 1;
+          } else {
+            if (current) ranges.push(current);
+            current = {
+              startDate: day.dateStr,
+              endDate: day.dateStr,
+              level: day.level,
+              daysCount: 1,
+              absentEmployees: day.absentEmployees,
+              reasons: day.reasons,
+              signature
+            };
+          }
+        }
+        if (current) ranges.push(current);
+
+        return ranges;
+      }
+
+      function suggestAlternativeWindows() {
+        const suggestions = [];
+        const base = new Date();
+        base.setHours(0, 0, 0, 0);
+
+        let i = 1;
+        while (i <= 95 && suggestions.length < 3) {
+          const startCandidate = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+          if (isWeekend(startCandidate)) {
+            i++;
+            continue;
+          }
+
+          const windowDays = [];
+          const cursor = new Date(startCandidate.getTime());
+          let businessCollected = 0;
+          let safety = 0;
+
+          while (businessCollected < 5 && safety < 10) {
+            const iso = toIsoDate(cursor);
+            const ev = evaluateDay(iso);
+            if (!isWeekend(cursor)) {
+              windowDays.push(ev);
+              businessCollected++;
+            }
+            cursor.setDate(cursor.getDate() + 1);
+            safety++;
+          }
+
+          const allOk = windowDays.every((d) => d.level === 'ok');
+          if (allOk && windowDays.length === 5) {
+            const maxAbsentInWindow = Math.max(...windowDays.map((d) => d.absentEmployees.length));
+            suggestions.push({
+              startDate: toIsoDate(startCandidate),
+              endDate: windowDays[windowDays.length - 1].dateStr,
+              maxAbsent: maxAbsentInWindow
+            });
+            i += 7;
+          } else {
+            i++;
+          }
+        }
+
+        return suggestions;
+      }
+
+      // =========================================================================
+      // 5. RENDERIZADO DE KPIS, ALMANAQUE, GANTT, EMPLEADOS Y RIESGO OPERATIVO
+      // =========================================================================
+      function renderAll() {
+        populateFilterOptions();
+        renderKPIs();
+        renderActiveTab();
+        renderRiskPanel();
+        renderPrintSummary();
+      }
+
+      function populateFilterOptions() {
+        const areaSelect = document.getElementById('filterArea');
+        const empSelect = document.getElementById('filterEmployee');
+        const areas = getAllAreas();
+
+        if (areaSelect) {
+          const prev = state.filters.area;
+          areaSelect.innerHTML = '<option value="ALL">Todas las áreas</option>' +
+            areas.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
+          areaSelect.value = areas.includes(prev) ? prev : 'ALL';
+          state.filters.area = areaSelect.value;
+        }
+
+        if (empSelect) {
+          const prevEmp = state.filters.employeeId;
+          const sortedEmps = [...state.employees].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+          empSelect.innerHTML = '<option value="ALL">Todos los empleados</option>' +
+            sortedEmps.map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)} (${escapeHtml(e.area)})</option>`).join('');
+          empSelect.value = sortedEmps.some((e) => e.id === prevEmp) ? prevEmp : 'ALL';
+          state.filters.employeeId = empSelect.value;
+        }
+
+        const filterStatus = document.getElementById('filterStatus');
+        if (filterStatus) filterStatus.value = state.filters.status;
+
+        const filterAlertsOnly = document.getElementById('filterAlertsOnly');
+        if (filterAlertsOnly) filterAlertsOnly.checked = Boolean(state.filters.alertsOnly);
+
+        const modeBusinessBtn = document.getElementById('modeBusinessBtn');
+        const modeCalendarBtn = document.getElementById('modeCalendarBtn');
+        if (modeBusinessBtn && modeCalendarBtn) {
+          if (state.dayMode === 'business') {
+            modeBusinessBtn.className = 'px-2.5 py-1.5 rounded-[10px] text-xs font-semibold bg-white text-slate-900 shadow-2xs transition-all';
+            modeCalendarBtn.className = 'px-2.5 py-1.5 rounded-[10px] text-xs font-medium text-slate-600 hover:text-slate-900 transition-all';
+          } else {
+            modeCalendarBtn.className = 'px-2.5 py-1.5 rounded-[10px] text-xs font-semibold bg-white text-slate-900 shadow-2xs transition-all';
+            modeBusinessBtn.className = 'px-2.5 py-1.5 rounded-[10px] text-xs font-medium text-slate-600 hover:text-slate-900 transition-all';
+          }
+        }
+
+        const companyDisplay = document.getElementById('companyNameDisplay');
+        if (companyDisplay) companyDisplay.textContent = state.companyName;
+      }
+
+      function renderKPIs() {
+        const totalEmps = state.employees.length;
+        const areasCount = getAllAreas().length;
+        const filteredVacs = getFilteredVacations();
+
+        let computedDays = 0;
+        for (const v of filteredVacs) {
+          computedDays += calculatePeriodDays(v.startDate, v.endDate, state.dayMode);
+        }
+
+        const riskRanges = computeRiskRanges();
+        let criticalDays = 0;
+        let warningDays = 0;
+        for (const r of riskRanges) {
+          if (r.level === 'critical') criticalDays += r.daysCount;
+          else if (r.level === 'warning') warningDays += r.daysCount;
+        }
+
+        let totalRemaining = 0;
+        for (const emp of state.employees) {
+          const taken = state.vacations
+            .filter((v) => v.employeeId === emp.id)
+            .reduce((acc, v) => acc + calculatePeriodDays(v.startDate, v.endDate, state.dayMode), 0);
+          totalRemaining += Math.max(0, (emp.annualQuota || 0) - taken);
+        }
+
+        setText('kpiEmployeesCount', String(totalEmps));
+        setText('kpiAreasCount', `en ${areasCount} ${areasCount === 1 ? 'área' : 'áreas'}`);
+        setText('kpiVacationsCount', String(filteredVacs.length));
+        setText('kpiTotalDaysCount', `${computedDays} ${computedDays === 1 ? 'día computado' : 'días computados'}`);
+        setText('kpiDayModeHint', state.dayMode === 'business' ? 'Modo: Días hábiles (Lun–Vie)' : 'Modo: Días corridos (Lun–Dom)');
+        setText('kpiCriticalDays', String(criticalDays));
+        setText('kpiWarningDays', `${warningDays} en precaución`);
+        setText('kpiRemainingDays', String(totalRemaining));
+      }
+
+      function renderActiveTab() {
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          const isCurrent = btn.dataset.tab === state.activeTab;
+          btn.className = isCurrent
+            ? 'tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-slate-900 shadow-xs'
+            : 'tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all';
+        });
+
+        document.querySelectorAll('.view-section').forEach((sec) => {
+          sec.classList.add('hidden');
+        });
+
+        if (state.activeTab === 'calendar') {
+          document.getElementById('view-calendar')?.classList.remove('hidden');
+          renderCalendar();
+        } else if (state.activeTab === 'gantt') {
+          document.getElementById('view-gantt')?.classList.remove('hidden');
+          renderGantt();
+        } else if (state.activeTab === 'employees') {
+          document.getElementById('view-employees')?.classList.remove('hidden');
+          renderEmployeesAndVacations();
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 5.1 ALMANAQUE MENSUAL
+      // -----------------------------------------------------------------------
+      function renderCalendar() {
+        const baseMonth = parseIsoDate(state.currentMonthDate) || new Date();
+        const year = baseMonth.getFullYear();
+        const month = baseMonth.getMonth();
+
+        const titleEl = document.getElementById('calendarMonthTitle');
+        if (titleEl) {
+          titleEl.textContent = new Date(year, month, 1).toLocaleDateString('es-AR', {
+            month: 'long',
+            year: 'numeric'
+          });
+        }
+
+        const gridEl = document.getElementById('calendarGrid');
+        if (!gridEl) return;
+
+        const firstDayOfMonth = new Date(year, month, 1);
+        const startOffset = (firstDayOfMonth.getDay() + 6) % 7;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const todayIso = toIsoDate(new Date());
+        const cells = [];
+
+        for (let i = startOffset; i > 0; i--) {
+          cells.push({ dateObj: new Date(year, month, 1 - i), inMonth: false });
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          cells.push({ dateObj: new Date(year, month, d), inMonth: true });
+        }
+
+        while (cells.length % 7 !== 0) {
+          const nextDate = new Date(year, month, daysInMonth + (cells.length - startOffset - daysInMonth) + 1);
+          cells.push({ dateObj: nextDate, inMonth: false });
+        }
+
+        gridEl.innerHTML = cells.map(({ dateObj, inMonth }) => {
+          const iso = toIsoDate(dateObj);
+          const dayNum = dateObj.getDate();
+          const evalDay = evaluateDay(iso);
+
+          const hasFilterCriteria =
+            state.filters.area !== 'ALL' ||
+            state.filters.employeeId !== 'ALL' ||
+            state.filters.status !== 'ALL';
+
+          const chipsSource = hasFilterCriteria ? evalDay.matchingFiltered : evalDay.absentEmployees;
+
+          if (state.filters.alertsOnly && evalDay.level === 'ok') {
+            return `
+              <button type="button" data-select-date="${iso}" class="min-h-[82px] sm:min-h-[104px] p-1.5 sm:p-2 rounded-xl border border-slate-100 bg-slate-50/40 text-left flex flex-col justify-between opacity-45 hover:opacity-80 transition-all">
+                <span class="text-xs font-semibold text-slate-400">${dayNum}</span>
+                <span class="text-[10px] text-slate-400">Sin alerta</span>
+              </button>
+            `;
+          }
+
+          let borderClass = 'border-slate-200/80 bg-white hover:border-indigo-300';
+          let dotHtml = '';
+
+          if (evalDay.isWeekend) {
+            borderClass = 'border-slate-100 bg-slate-50/80 hover:border-slate-200';
+          } else if (evalDay.level === 'critical') {
+            borderClass = 'border-rose-300 bg-rose-50/50 hover:border-rose-400';
+            dotHtml = '<span class="w-2 h-2 rounded-full bg-rose-600 shrink-0" title="Riesgo Crítico"></span>';
+          } else if (evalDay.level === 'warning') {
+            borderClass = 'border-amber-300 bg-amber-50/50 hover:border-amber-400';
+            dotHtml = '<span class="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="Alerta / Precaución"></span>';
+          } else if (chipsSource.length > 0) {
+            dotHtml = '<span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Operativa OK"></span>';
+          }
+
+          const isSelected = state.selectedDateStr === iso;
+          const isToday = iso === todayIso;
+          const ringClass = isSelected ? 'ring-2 ring-indigo-600 border-indigo-600' : '';
+
+          const maxChips = 2;
+          const visibleChips = chipsSource.slice(0, maxChips).map((item) => {
+            const color = item.employee.color || '#4f46e5';
+            const firstName = item.employee.name.split(' ')[0];
+            return `
+              <div class="truncate px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-medium text-white leading-tight" style="background-color: ${escapeAttr(color)}" title="${escapeAttr(item.employee.name)} — ${escapeAttr(item.employee.area)} (${escapeAttr(item.vacation.status)})">
+                ${escapeHtml(firstName)}
+              </div>
+            `;
+          }).join('');
+
+          const extraCount = chipsSource.length - maxChips;
+          const extraBadge = extraCount > 0
+            ? `<div class="text-[10px] font-semibold text-slate-600 px-1">+${extraCount} más</div>`
+            : '';
+
+          return `
+            <button type="button" data-select-date="${iso}" class="min-h-[84px] sm:min-h-[108px] p-1.5 sm:p-2 rounded-xl border ${borderClass} ${ringClass} ${!inMonth ? 'opacity-45' : ''} text-left flex flex-col justify-between transition-all focus:outline-none">
+              <div class="flex items-center justify-between gap-1 w-full">
+                <span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${isToday ? 'bg-slate-900 text-white' : 'text-slate-800'}">
+                  ${dayNum}
+                </span>
+                <div class="flex items-center gap-1">
+                  ${chipsSource.length > 0 ? `<span class="text-[10px] font-bold text-slate-600">${chipsSource.length}</span>` : ''}
+                  ${dotHtml}
+                </div>
+              </div>
+              <div class="space-y-1 mt-1 w-full overflow-hidden">
+                ${visibleChips}
+                ${extraBadge}
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        gridEl.querySelectorAll('[data-select-date]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.selectedDateStr = btn.dataset.selectDate;
+            saveState();
+            renderCalendar();
+          });
+        });
+
+        renderSelectedDayDetail();
+      }
+
+      function renderSelectedDayDetail() {
+        const dateStr = state.selectedDateStr || toIsoDate(new Date());
+        const evalDay = evaluateDay(dateStr);
+        const dt = parseIsoDate(dateStr);
+
+        const titleEl = document.getElementById('selectedDayTitle');
+        const subEl = document.getElementById('selectedDaySubtitle');
+        const badgeEl = document.getElementById('selectedDayStatusBadge');
+        const contentEl = document.getElementById('selectedDayContent');
+
+        if (titleEl && dt) {
+          titleEl.textContent = dt.toLocaleDateString('es-AR', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric'
+          });
+        }
+
+        if (subEl) {
+          subEl.textContent = evalDay.isWeekend
+            ? 'Fin de semana — no computa como día hábil estándar.'
+            : `${evalDay.absentEmployees.length} de vacaciones · ${evalDay.workingEmployees.length} disponibles para operar.`;
+        }
+
+        if (badgeEl) {
+          if (evalDay.level === 'critical') {
+            badgeEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200';
+            badgeEl.textContent = 'Crítico / Riesgo Operativo';
+          } else if (evalDay.level === 'warning') {
+            badgeEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200';
+            badgeEl.textContent = 'Alerta / Precaución';
+          } else {
+            badgeEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200';
+            badgeEl.textContent = 'OK / Operativa Normal';
+          }
+        }
+
+        if (!contentEl) return;
+
+        const absentHtml = evalDay.absentEmployees.length === 0
+          ? `<p class="text-xs text-slate-500 italic">Nadie de vacaciones en esta fecha.</p>`
+          : `<ul class="space-y-2">${evalDay.absentEmployees.map((item) => `
+              <li class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${escapeAttr(item.employee.color || '#4f46e5')}"></span>
+                  <div class="min-w-0">
+                    <p class="font-semibold text-slate-900 truncate">${escapeHtml(item.employee.name)}</p>
+                    <p class="text-[11px] text-slate-500">${escapeHtml(item.employee.area)} · ${escapeHtml(item.employee.role)}</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusBadgeClass(item.vacation.status)} shrink-0">
+                  ${escapeHtml(item.vacation.status)}
+                </span>
+              </li>
+            `).join('')}</ul>`;
+
+        const areaCoverageHtml = Object.entries(evalDay.areaStats).map(([areaName, st]) => {
+          const areaRisk = !evalDay.isWeekend && st.total > 0 && (st.absentCount > st.maxAllowed || st.remaining === 0);
+          const areaWarn = !areaRisk && !evalDay.isWeekend && st.absentCount === st.maxAllowed && st.absentCount > 0;
+          const rowTone = areaRisk
+            ? 'bg-rose-50/70 border-rose-200 text-rose-900'
+            : areaWarn
+              ? 'bg-amber-50/70 border-amber-200 text-amber-900'
+              : 'bg-slate-50 border-slate-200/70 text-slate-700';
+          return `
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl border ${rowTone}">
+              <span class="font-semibold">${escapeHtml(areaName)}</span>
+              <span class="text-xs font-medium">
+                Ausentes: <strong>${st.absentCount}</strong>/${st.maxAllowed} · Activos: <strong>${st.remaining}</strong>/${st.total}
+              </span>
+            </div>
+          `;
+        }).join('');
+
+        const reasonsBox = evalDay.reasons.length > 0
+          ? `<div class="md:col-span-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+               <strong>Motivos detectados:</strong> ${escapeHtml(evalDay.reasons.join(' · '))}
+             </div>`
+          : '';
+
+        contentEl.innerHTML = `
+          ${reasonsBox}
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Personal de vacaciones (${evalDay.absentEmployees.length})</h4>
+            ${absentHtml}
+          </div>
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Cobertura por área</h4>
+            <div class="space-y-1.5">${areaCoverageHtml}</div>
+          </div>
+        `;
+      }
+
+      // -----------------------------------------------------------------------
+      // 5.2 CRONOGRAMA / GANTT
+      // -----------------------------------------------------------------------
+      function renderGantt() {
+        const container = document.getElementById('ganttContainer');
+        if (!container) return;
+
+        const rangeSelect = document.getElementById('ganttRangeSelect');
+        if (rangeSelect) rangeSelect.value = state.ganttRange || 'currentMonth';
+
+        const now = new Date();
+        const baseMonth = parseIsoDate(state.currentMonthDate) || now;
+        let startDt, endDt;
+
+        if (state.ganttRange === 'next60') {
+          startDt = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          endDt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 59);
+        } else if (state.ganttRange === 'year2026') {
+          startDt = new Date(2026, 0, 1);
+          endDt = new Date(2026, 11, 31);
+        } else if (state.ganttRange === 'year2027') {
+          startDt = new Date(2027, 0, 1);
+          endDt = new Date(2027, 11, 31);
+        } else {
+          startDt = new Date(baseMonth.getFullYear(), baseMonth.getMonth(), 1);
+          endDt = new Date(baseMonth.getFullYear(), baseMonth.getMonth() + 1, 0);
+        }
+
+        const daysList = [];
+        const cursor = new Date(startDt.getTime());
+        while (cursor <= endDt) {
+          const iso = toIsoDate(cursor);
+          daysList.push({
+            iso,
+            dayNum: cursor.getDate(),
+            weekdayShort: cursor.toLocaleDateString('es-AR', { weekday: 'narrow' }),
+            evalDay: evaluateDay(iso)
+          });
+          cursor.setDate(cursor.getDate() + 1);
+        }
+
+        const visibleEmployees = state.employees.filter((emp) => {
+          if (state.filters.area !== 'ALL' && emp.area !== state.filters.area) return false;
+          if (state.filters.employeeId !== 'ALL' && emp.id !== state.filters.employeeId) return false;
+          return true;
+        });
+
+        if (visibleEmployees.length === 0 || daysList.length === 0) {
+          container.innerHTML = `<p class="text-sm text-slate-500 py-8 text-center">No hay empleados o días para mostrar con los filtros actuales.</p>`;
+          return;
+        }
+
+        const colWidth = daysList.length > 45 ? 26 : 34;
+        const totalTimelineWidth = daysList.length * colWidth;
+
+        const headerCellsHtml = daysList.map((d) => {
+          let bg = d.evalDay.isWeekend ? 'bg-slate-100 text-slate-400' : 'bg-slate-50 text-slate-700';
+          if (d.evalDay.level === 'critical') bg = 'bg-rose-100 text-rose-800 font-bold';
+          else if (d.evalDay.level === 'warning') bg = 'bg-amber-100 text-amber-800 font-bold';
+
+          return `
+            <div style="width:${colWidth}px; min-width:${colWidth}px;" class="h-12 border-r border-slate-200/70 flex flex-col items-center justify-center text-[10px] ${bg} select-none" title="${escapeAttr(d.iso)} — Nivel: ${d.evalDay.level}">
+              <span>${escapeHtml(d.weekdayShort)}</span>
+              <span>${d.dayNum}</span>
+            </div>
+          `;
+        }).join('');
+
+        const rowsHtml = visibleEmployees.map((emp) => {
+          const empVacs = getFilteredVacations().filter((v) => v.employeeId === emp.id);
+
+          const cellsBgHtml = daysList.map((d) => {
+            const onVac = empVacs.some((v) => d.iso >= v.startDate && d.iso <= v.endDate);
+            let cellTone = d.evalDay.isWeekend ? 'bg-slate-50/90' : 'bg-white';
+            if (d.evalDay.level === 'critical') cellTone = 'bg-rose-50/40';
+            else if (d.evalDay.level === 'warning') cellTone = 'bg-amber-50/40';
+
+            const barHtml = onVac
+              ? `<div class="h-6 rounded-md mx-0.5 shadow-2xs flex items-center justify-center text-[9px] font-bold text-white" style="background-color: ${escapeAttr(emp.color || '#4f46e5')}" title="${escapeAttr(emp.name)} de vacaciones el ${escapeAttr(d.iso)}">✓</div>`
+              : '';
+
+            return `
+              <div style="width:${colWidth}px; min-width:${colWidth}px;" class="h-12 border-r border-slate-100 ${cellTone} flex items-center justify-center">
+                ${barHtml}
+              </div>
+            `;
+          }).join('');
+
+          return `
+            <div class="flex items-stretch border-b border-slate-100 hover:bg-slate-50/40">
+              <div class="w-48 sm:w-56 shrink-0 px-3 py-2 border-r border-slate-200/80 bg-white sticky left-0 z-10 flex flex-col justify-center">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${escapeAttr(emp.color || '#4f46e5')}"></span>
+                  <span class="text-xs font-semibold text-slate-900 truncate">${escapeHtml(emp.name)}</span>
+                </div>
+                <span class="text-[11px] text-slate-500 truncate pl-4.5">${escapeHtml(emp.area)} · ${escapeHtml(emp.role)}</span>
+              </div>
+              <div class="flex" style="width:${totalTimelineWidth}px;">
+                ${cellsBgHtml}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.innerHTML = `
+          <div class="rounded-xl border border-slate-200/80 overflow-hidden">
+            <div class="flex items-stretch border-b border-slate-200 bg-slate-50">
+              <div class="w-48 sm:w-56 shrink-0 px-3 py-2 border-r border-slate-200/80 bg-slate-50 sticky left-0 z-20 text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center">
+                Empleado / Área
+              </div>
+              <div class="flex" style="width:${totalTimelineWidth}px;">
+                ${headerCellsHtml}
+              </div>
+            </div>
+            <div>
+              ${rowsHtml}
+            </div>
+          </div>
+        `;
+      }
+
+      // -----------------------------------------------------------------------
+      // 5.3 EMPLEADOS Y PERÍODOS DE VACACIONES
+      // -----------------------------------------------------------------------
+      function renderEmployeesAndVacations() {
+        const empWrap = document.getElementById('employeesTableWrapper');
+        const vacWrap = document.getElementById('vacationsTableWrapper');
+
+        if (empWrap) {
+          const visibleEmps = state.employees.filter((e) => {
+            if (state.filters.area !== 'ALL' && e.area !== state.filters.area) return false;
+            if (state.filters.employeeId !== 'ALL' && e.id !== state.filters.employeeId) return false;
+            return true;
+          });
+
+          if (visibleEmps.length === 0) {
+            empWrap.innerHTML = `<p class="text-sm text-slate-500 py-6 text-center">No hay empleados que coincidan con el filtro.</p>`;
+          } else {
+            empWrap.innerHTML = `
+              <table class="min-w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th class="py-2.5 pr-3">Empleado</th>
+                    <th class="py-2.5 px-3">Área</th>
+                    <th class="py-2.5 px-3">Puesto</th>
+                    <th class="py-2.5 px-3 text-center">Cupo</th>
+                    <th class="py-2.5 px-3 text-center">Tomados</th>
+                    <th class="py-2.5 px-3 text-center">Disponibles</th>
+                    <th class="py-2.5 pl-3 text-right no-print">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${visibleEmps.map((emp) => {
+                    const taken = state.vacations
+                      .filter((v) => v.employeeId === emp.id)
+                      .reduce((sum, v) => sum + calculatePeriodDays(v.startDate, v.endDate, state.dayMode), 0);
+                    const remaining = (emp.annualQuota || 0) - taken;
+                    const remClass = remaining < 0 ? 'text-rose-600 font-bold' : 'text-emerald-700 font-semibold';
+
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="py-3 pr-3 font-semibold text-slate-900">
+                          <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${escapeAttr(emp.color || '#4f46e5')}"></span>
+                            <span>${escapeHtml(emp.name)}</span>
+                          </div>
+                        </td>
+                        <td class="py-3 px-3 text-slate-700">
+                          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800">
+                            ${escapeHtml(emp.area)}
+                          </span>
+                        </td>
+                        <td class="py-3 px-3 text-slate-500">${escapeHtml(emp.role)}</td>
+                        <td class="py-3 px-3 text-center font-medium text-slate-700">${emp.annualQuota}</td>
+                        <td class="py-3 px-3 text-center font-semibold text-indigo-700">${taken}</td>
+                        <td class="py-3 px-3 text-center ${remClass}">${remaining}</td>
+                        <td class="py-3 pl-3 text-right whitespace-nowrap no-print">
+                          <button type="button" data-edit-emp="${escapeAttr(emp.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">Editar</button>
+                          <button type="button" data-del-emp="${escapeAttr(emp.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50">Eliminar</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            `;
+
+            empWrap.querySelectorAll('[data-edit-emp]').forEach((btn) => {
+              btn.addEventListener('click', () => openEmployeeModal(btn.dataset.editEmp));
+            });
+            empWrap.querySelectorAll('[data-del-emp]').forEach((btn) => {
+              btn.addEventListener('click', () => confirmDeleteEmployee(btn.dataset.delEmp));
+            });
+          }
+        }
+
+        if (vacWrap) {
+          const vacs = [...getFilteredVacations()].sort((a, b) => a.startDate.localeCompare(b.startDate));
+          if (vacs.length === 0) {
+            vacWrap.innerHTML = `<p class="text-sm text-slate-500 py-6 text-center">No hay períodos de vacaciones cargados con los filtros actuales.</p>`;
+          } else {
+            vacWrap.innerHTML = `
+              <table class="min-w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th class="py-2.5 pr-3">Empleado</th>
+                    <th class="py-2.5 px-3">Período</th>
+                    <th class="py-2.5 px-3 text-center">Días</th>
+                    <th class="py-2.5 px-3">Estado</th>
+                    <th class="py-2.5 px-3">Nota</th>
+                    <th class="py-2.5 pl-3 text-right no-print">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${vacs.map((v) => {
+                    const emp = getEmployeeById(v.employeeId);
+                    const days = calculatePeriodDays(v.startDate, v.endDate, state.dayMode);
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="py-3 pr-3 font-semibold text-slate-900">
+                          ${emp ? escapeHtml(emp.name) : 'Empleado'}
+                          <span class="block text-[11px] font-normal text-slate-500">${emp ? escapeHtml(emp.area) : ''}</span>
+                        </td>
+                        <td class="py-3 px-3 text-slate-700 whitespace-nowrap">
+                          ${formatReadableDate(v.startDate)} → ${formatReadableDate(v.endDate)}
+                        </td>
+                        <td class="py-3 px-3 text-center font-bold text-slate-800">${days}</td>
+                        <td class="py-3 px-3">
+                          <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusBadgeClass(v.status)}">
+                            ${escapeHtml(v.status)}
+                          </span>
+                        </td>
+                        <td class="py-3 px-3 text-xs text-slate-500 max-w-xs truncate" title="${escapeAttr(v.note || '')}">
+                          ${escapeHtml(v.note || '—')}
+                        </td>
+                        <td class="py-3 pl-3 text-right whitespace-nowrap no-print">
+                          <button type="button" data-edit-vac="${escapeAttr(v.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">Editar</button>
+                          <button type="button" data-del-vac="${escapeAttr(v.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50">Eliminar</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            `;
+
+            vacWrap.querySelectorAll('[data-edit-vac]').forEach((btn) => {
+              btn.addEventListener('click', () => openVacationModal(btn.dataset.editVac));
+            });
+            vacWrap.querySelectorAll('[data-del-vac]').forEach((btn) => {
+              btn.addEventListener('click', () => confirmDeleteVacation(btn.dataset.delVac));
+            });
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 5.4 PANEL DE RIESGO OPERATIVO Y SUGERENCIAS
+      // -----------------------------------------------------------------------
+      function renderRiskPanel() {
+        const summaryEl = document.getElementById('activeThresholdsSummary');
+        const listEl = document.getElementById('riskConflictsList');
+        const badgeEl = document.getElementById('riskBadgeCount');
+        const sugEl = document.getElementById('suggestedWindowsList');
+
+        const areas = getAllAreas();
+        if (summaryEl) {
+          const areaParts = areas.map((a) => `${a}: máx ${getAreaThreshold(a)}`).join(' · ');
+          summaryEl.innerHTML = `
+            <div><strong class="text-slate-800">Umbral global:</strong> máx. ${state.thresholds.globalMax} ausentes simultáneos</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(areaParts || 'Sin áreas definidas')}</div>
+          `;
+        }
+
+        const ranges = computeRiskRanges();
+        if (badgeEl) {
+          badgeEl.textContent = String(ranges.length);
+          badgeEl.className = ranges.length > 0
+            ? 'px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700'
+            : 'px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700';
+        }
+
+        if (listEl) {
+          if (ranges.length === 0) {
+            listEl.innerHTML = `
+              <div class="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200/80 text-xs text-emerald-800">
+                <strong>Sin conflictos detectados.</strong> Las vacaciones vigentes respetan los umbrales operativos configurados.
+              </div>
+            `;
+          } else {
+            listEl.innerHTML = ranges.map((r) => {
+              const isCrit = r.level === 'critical';
+              const boxClass = isCrit
+                ? 'bg-rose-50/80 border-rose-200 text-rose-950'
+                : 'bg-amber-50/80 border-amber-200 text-amber-950';
+              const tagClass = isCrit
+                ? 'bg-rose-600 text-white'
+                : 'bg-amber-500 text-white';
+              const names = r.absentEmployees.map((x) => `${x.employee.name} (${x.employee.area})`).join(', ');
+
+              return `
+                <div class="p-3 rounded-xl border ${boxClass} text-xs space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold">${formatReadableDate(r.startDate)} → ${formatReadableDate(r.endDate)} (${r.daysCount}d)</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${tagClass}">
+                      ${isCrit ? 'Crítico' : 'Alerta'}
+                    </span>
+                  </div>
+                  <p class="text-[11px] font-medium">${escapeHtml(r.reasons.join(' · '))}</p>
+                  <p class="text-[11px] opacity-85"><strong>Coinciden:</strong> ${escapeHtml(names)}</p>
+                </div>
+              `;
+            }).join('');
+          }
+        }
+
+        if (sugEl) {
+          const suggestions = suggestAlternativeWindows();
+          if (suggestions.length === 0) {
+            sugEl.innerHTML = `<p class="text-xs text-slate-500">Ajusta umbrales o revisa el almanaque para ubicar ventanas libres.</p>`;
+          } else {
+            sugEl.innerHTML = suggestions.map((s) => `
+              <button type="button" data-jump-date="${s.startDate}" class="w-full text-left p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50/70 border border-slate-200/80 hover:border-indigo-200 transition-colors flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-xs font-semibold text-slate-800">${formatReadableDate(s.startDate)} → ${formatReadableDate(s.endDate)}</p>
+                  <p class="text-[11px] text-slate-500">5 días hábiles · Máx. ${s.maxAbsent} ausente(s)</p>
+                </div>
+                <span class="text-[11px] font-semibold text-indigo-600">Ver →</span>
+              </button>
+            `).join('');
+
+            sugEl.querySelectorAll('[data-jump-date]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const iso = btn.dataset.jumpDate;
+                const dt = parseIsoDate(iso);
+                if (dt) {
+                  state.currentMonthDate = toIsoDate(new Date(dt.getFullYear(), dt.getMonth(), 1));
+                  state.selectedDateStr = iso;
+                  state.activeTab = 'calendar';
+                  saveState();
+                  renderAll();
+                }
+              });
+            });
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 5.5 RESUMEN IMPRIMIBLE PARA @MEDIA PRINT
+      // -----------------------------------------------------------------------
+      function renderPrintSummary() {
+        const companyTitle = document.getElementById('printCompanyTitle');
+        const dateEl = document.getElementById('printGeneratedDate');
+        const filtersEl = document.getElementById('printFiltersSummary');
+        const empTable = document.getElementById('printEmployeesTable');
+        const vacTable = document.getElementById('printVacationsTable');
+        const confList = document.getElementById('printConflictsList');
+
+        if (companyTitle) companyTitle.textContent = state.companyName;
+        if (dateEl) dateEl.textContent = `Emitido: ${new Date().toLocaleString('es-AR')}`;
+        if (filtersEl) {
+          filtersEl.textContent = `Filtros: Área=${state.filters.area} · Empleado=${state.filters.employeeId === 'ALL' ? 'Todos' : (getEmployeeById(state.filters.employeeId)?.name || state.filters.employeeId)} · Estado=${state.filters.status} · Cómputo=${state.dayMode === 'business' ? 'Días hábiles' : 'Días corridos'}`;
+        }
+
+        if (empTable) {
+          const rows = state.employees.map((emp) => {
+            const taken = state.vacations
+              .filter((v) => v.employeeId === emp.id)
+              .reduce((s, v) => s + calculatePeriodDays(v.startDate, v.endDate, state.dayMode), 0);
+            const rem = (emp.annualQuota || 0) - taken;
+            return `<tr><td class="border p-2">${escapeHtml(emp.name)}</td><td class="border p-2">${escapeHtml(emp.area)}</td><td class="border p-2 text-center">${emp.annualQuota}</td><td class="border p-2 text-center">${taken}</td><td class="border p-2 text-center">${rem}</td></tr>`;
+          }).join('');
+          empTable.innerHTML = `<table class="w-full border-collapse text-xs"><thead><tr class="bg-slate-100"><th class="border p-2 text-left">Empleado</th><th class="border p-2 text-left">Área</th><th class="border p-2">Cupo</th><th class="border p-2">Tomados</th><th class="border p-2">Saldo</th></tr></thead><tbody>${rows}</tbody></table>`;
+        }
+
+        if (vacTable) {
+          const sorted = [...getFilteredVacations()].sort((a, b) => a.startDate.localeCompare(b.startDate));
+          const rows = sorted.map((v) => {
+            const emp = getEmployeeById(v.employeeId);
+            const days = calculatePeriodDays(v.startDate, v.endDate, state.dayMode);
+            return `<tr><td class="border p-2">${emp ? escapeHtml(emp.name) : '-'}</td><td class="border p-2">${emp ? escapeHtml(emp.area) : '-'}</td><td class="border p-2">${formatReadableDate(v.startDate)} - ${formatReadableDate(v.endDate)}</td><td class="border p-2 text-center">${days}</td><td class="border p-2">${escapeHtml(v.status)}</td></tr>`;
+          }).join('');
+          vacTable.innerHTML = `<table class="w-full border-collapse text-xs"><thead><tr class="bg-slate-100"><th class="border p-2 text-left">Empleado</th><th class="border p-2 text-left">Área</th><th class="border p-2 text-left">Período</th><th class="border p-2">Días</th><th class="border p-2 text-left">Estado</th></tr></thead><tbody>${rows}</tbody></table>`;
+        }
+
+        if (confList) {
+          const ranges = computeRiskRanges();
+          confList.innerHTML = ranges.length === 0
+            ? `<p class="text-xs text-slate-600">No se registran alertas ni solapamientos críticos.</p>`
+            : `<ul class="list-disc pl-5 text-xs space-y-1">${ranges.map((r) => `<li><strong>${formatReadableDate(r.startDate)} al ${formatReadableDate(r.endDate)}</strong> (${r.level.toUpperCase()}): ${escapeHtml(r.reasons.join(' · '))}</li>`).join('')}</ul>`;
+        }
+      }
+
+      // =========================================================================
+      // 6. MODALES, GESTIÓN LIBRE DE ÁREAS, FORMULARIOS Y VALIDACIONES
+      // =========================================================================
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.remove('hidden');
+          el.classList.add('flex');
+        }
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }
+      }
+
+      function renderEmployeeAreaSuggestions(activeAreaValue = '') {
+        const wrap = document.getElementById('empAreaSuggestions');
+        if (!wrap) return;
+        const areas = getAllAreas();
+        const currentLower = normalizeAreaName(activeAreaValue).toLowerCase();
+
+        wrap.innerHTML = areas.map((area) => {
+          const isSelected = area.toLowerCase() === currentLower;
+          const cls = isSelected
+            ? 'bg-indigo-600 text-white border-indigo-600'
+            : 'bg-white hover:bg-indigo-50 text-slate-700 border-slate-200';
+          return `
+            <button type="button" data-pick-area="${escapeAttr(area)}" class="px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${cls}">
+              ${escapeHtml(area)}
+            </button>
+          `;
+        }).join('');
+
+        wrap.querySelectorAll('[data-pick-area]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const areaInput = document.getElementById('empArea');
+            if (areaInput) {
+              areaInput.value = btn.dataset.pickArea;
+              areaInput.focus();
+              renderEmployeeAreaSuggestions(areaInput.value);
+            }
+          });
+        });
+      }
+
+      function openEmployeeModal(empId = null) {
+        const title = document.getElementById('employeeModalTitle');
+        const idInput = document.getElementById('empId');
+        const nameInput = document.getElementById('empName');
+        const areaInput = document.getElementById('empArea');
+        const roleInput = document.getElementById('empRole');
+        const quotaInput = document.getElementById('empQuota');
+        const colorInput = document.getElementById('empColor');
+        const inlinePanel = document.getElementById('inlineNewAreaPanel');
+
+        if (inlinePanel) inlinePanel.classList.add('hidden');
+        document.getElementById('inlineNewAreaName').value = '';
+        document.getElementById('inlineNewAreaMax').value = '1';
+
+        const palette = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4'];
+
+        if (empId) {
+          const emp = getEmployeeById(empId);
+          if (!emp) return;
+          if (title) title.textContent = 'Editar Empleado';
+          idInput.value = emp.id;
+          nameInput.value = emp.name;
+          areaInput.value = emp.area || '';
+          areaInput.disabled = false;
+          areaInput.readOnly = false;
+          roleInput.value = emp.role;
+          quotaInput.value = emp.annualQuota;
+          colorInput.value = emp.color || '#4f46e5';
+        } else {
+          if (title) title.textContent = 'Nuevo Empleado';
+          idInput.value = '';
+          nameInput.value = '';
+          const defaultArea = state.filters.area !== 'ALL' ? state.filters.area : (getAllAreas()[0] || '');
+          areaInput.value = defaultArea;
+          areaInput.disabled = false;
+          areaInput.readOnly = false;
+          roleInput.value = '';
+          quotaInput.value = '14';
+          colorInput.value = palette[state.employees.length % palette.length];
+        }
+
+        renderEmployeeAreaSuggestions(areaInput.value);
+        openModal('employeeModal');
+      }
+
+      function handleEmployeeSubmit(e) {
+        e.preventDefault();
+        const id = document.getElementById('empId').value.trim();
+        const name = document.getElementById('empName').value.trim();
+        const rawArea = document.getElementById('empArea').value;
+        const area = ensureAreaRegistered(rawArea, 1);
+        const role = document.getElementById('empRole').value.trim();
+        const annualQuota = parseInt(document.getElementById('empQuota').value, 10);
+        const color = document.getElementById('empColor').value;
+
+        if (!name || !area || !role || isNaN(annualQuota) || annualQuota < 1) {
+          showToast('Completá nombre, área, puesto y cupo anual válido.', 'error');
+          return;
+        }
+
+        if (id) {
+          const idx = state.employees.findIndex((item) => item.id === id);
+          if (idx !== -1) {
+            state.employees[idx] = { ...state.employees[idx], name, area, role, annualQuota, color };
+            showToast(`Empleado actualizado (Área: ${area}).`, 'success');
+          }
+        } else {
+          state.employees.push({
+            id: 'emp-' + Date.now(),
+            name,
+            area,
+            role,
+            annualQuota,
+            color
+          });
+          showToast(`Empleado agregado al área "${area}".`, 'success');
+        }
+
+        saveState();
+        closeModal('employeeModal');
+        renderAll();
+      }
+
+      function confirmDeleteEmployee(empId) {
+        const emp = getEmployeeById(empId);
+        if (!emp) return;
+        openConfirmModal(
+          'Eliminar empleado',
+          `¿Seguro que querés eliminar a ${emp.name}? También se eliminarán sus períodos de vacaciones cargados.`,
+          () => {
+            state.employees = state.employees.filter((e) => e.id !== empId);
+            state.vacations = state.vacations.filter((v) => v.employeeId !== empId);
+            if (state.filters.employeeId === empId) state.filters.employeeId = 'ALL';
+            saveState();
+            renderAll();
+            showToast('Empleado eliminado.', 'info');
+          }
+        );
+      }
+
+      // -----------------------------------------------------------------------
+      // 6.1 GESTIÓN DEDICADA DE ÁREAS (CREAR, RENOMBRAR, UMBRAL, ELIMINAR)
+      // -----------------------------------------------------------------------
+      function openAreasManagerModal() {
+        renderAreasManagerList();
+        openModal('areasManagerModal');
+      }
+
+      function renderAreasManagerList() {
+        const listEl = document.getElementById('areasManagerList');
+        if (!listEl) return;
+
+        const areas = getAllAreas();
+        if (areas.length === 0) {
+          listEl.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">No hay áreas registradas todavía. Creá una arriba.</p>`;
+          return;
+        }
+
+        listEl.innerHTML = areas.map((area, idx) => {
+          const empCount = state.employees.filter((e) => e.area === area).length;
+          const countLabel = empCount === 1 ? '1 empleado asignado' : `${empCount} empleados asignados`;
+          const maxVal = getAreaThreshold(area);
+          return `
+            <div class="p-3 rounded-xl border border-slate-200/80 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5" data-area-row="${idx}">
+              <div class="flex-1 min-w-0">
+                <label class="sr-only" for="renameArea-${idx}">Nombre del área</label>
+                <input
+                  id="renameArea-${idx}"
+                  data-area-old="${escapeAttr(area)}"
+                  type="text"
+                  value="${escapeAttr(area)}"
+                  class="w-full px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-900 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                />
+                <span class="text-[11px] text-slate-500 mt-1 inline-block">${escapeHtml(countLabel)}</span>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <label class="text-[11px] text-slate-600 font-medium" for="maxArea-${idx}">Máx. ausentes:</label>
+                <input
+                  id="maxArea-${idx}"
+                  data-area-max-input="${escapeAttr(area)}"
+                  type="number"
+                  min="1"
+                  max="30"
+                  value="${maxVal}"
+                  class="w-16 px-2 py-1.5 rounded-lg text-xs font-bold text-center border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                />
+                <button
+                  type="button"
+                  data-save-area-idx="${idx}"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white"
+                >
+                  Guardar
+                </button>
+                <button
+                  type="button"
+                  data-del-area="${escapeAttr(area)}"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                  title="Eliminar área del catálogo"
+                >
+                  Quitar
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-save-area-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = btn.dataset.saveAreaIdx;
+            const nameInp = document.getElementById(`renameArea-${idx}`);
+            const maxInp = document.getElementById(`maxArea-${idx}`);
+            if (!nameInp || !maxInp) return;
+
+            const oldName = nameInp.dataset.areaOld;
+            const newName = normalizeAreaName(nameInp.value);
+            const newMax = Math.max(1, parseInt(maxInp.value, 10) || 1);
+
+            if (!newName) {
+              showToast('El nombre del área no puede estar vacío.', 'error');
+              return;
+            }
+
+            // Actualizar catálogo y umbrales
+            state.areasCatalog = (state.areasCatalog || []).filter((a) => a !== oldName);
+            delete state.thresholds.byArea[oldName];
+
+            const canonicalNew = ensureAreaRegistered(newName, newMax);
+            state.thresholds.byArea[canonicalNew] = newMax;
+
+            // Migrar empleados del área anterior al nuevo nombre
+            if (oldName !== canonicalNew) {
+              state.employees.forEach((emp) => {
+                if (emp.area === oldName) emp.area = canonicalNew;
+              });
+              if (state.filters.area === oldName) {
+                state.filters.area = canonicalNew;
+              }
+            }
+
+            saveState();
+            renderAreasManagerList();
+            renderAll();
+            showToast(`Área "${canonicalNew}" guardada (máx. ${newMax} ausentes).`, 'success');
+          });
+        });
+
+        listEl.querySelectorAll('[data-del-area]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetArea = btn.dataset.delArea;
+            const assignedCount = state.employees.filter((e) => e.area === targetArea).length;
+            if (assignedCount > 0) {
+              showToast(`No se puede quitar "${targetArea}" mientras tenga ${assignedCount} empleado(s). Reasigná o editá primero al empleado.`, 'warning');
+              return;
+            }
+            state.areasCatalog = (state.areasCatalog || []).filter((a) => a !== targetArea);
+            delete state.thresholds.byArea[targetArea];
+            if (state.filters.area === targetArea) state.filters.area = 'ALL';
+            saveState();
+            renderAreasManagerList();
+            renderAll();
+            showToast(`Área "${targetArea}" eliminada.`, 'info');
+          });
+        });
+      }
+
+      function handleCreateAreaSubmit(e) {
+        e.preventDefault();
+        const nameInp = document.getElementById('newAreaNameInput');
+        const maxInp = document.getElementById('newAreaMaxInput');
+        const clean = normalizeAreaName(nameInp.value);
+        const maxVal = Math.max(1, parseInt(maxInp.value, 10) || 1);
+
+        if (!clean) {
+          showToast('Ingresá un nombre para el área.', 'error');
+          return;
+        }
+
+        const canonical = ensureAreaRegistered(clean, maxVal);
+        state.thresholds.byArea[canonical] = maxVal;
+        nameInp.value = '';
+        maxInp.value = '1';
+        saveState();
+        renderAreasManagerList();
+        renderAll();
+        showToast(`Área "${canonical}" creada.`, 'success');
+      }
+
+      // -----------------------------------------------------------------------
+      // 6.2 MODAL DE VACACIONES
+      // -----------------------------------------------------------------------
+      function openVacationModal(vacId = null, defaultStart = null) {
+        if (state.employees.length === 0) {
+          showToast('Primero cargá al menos un empleado para asignar vacaciones.', 'warning');
+          openEmployeeModal();
+          return;
+        }
+
+        const selectEmp = document.getElementById('vacEmployeeId');
+        selectEmp.innerHTML = state.employees
+          .map((e) => `<option value="${escapeAttr(e.id)}">${escapeHtml(e.name)} (${escapeHtml(e.area)})</option>`)
+          .join('');
+
+        const title = document.getElementById('vacationModalTitle');
+        const idInput = document.getElementById('vacId');
+        const startInput = document.getElementById('vacStartDate');
+        const endInput = document.getElementById('vacEndDate');
+        const statusInput = document.getElementById('vacStatus');
+        const noteInput = document.getElementById('vacNote');
+
+        if (vacId) {
+          const vac = state.vacations.find((v) => v.id === vacId);
+          if (!vac) return;
+          title.textContent = 'Editar Período de Vacaciones';
+          idInput.value = vac.id;
+          selectEmp.value = vac.employeeId;
+          startInput.value = vac.startDate;
+          endInput.value = vac.endDate;
+          statusInput.value = vac.status;
+          noteInput.value = vac.note || '';
+        } else {
+          title.textContent = 'Cargar Período de Vacaciones';
+          idInput.value = '';
+          const sDate = defaultStart || state.selectedDateStr || toIsoDate(new Date());
+          const sDt = parseIsoDate(sDate) || new Date();
+          const eDt = new Date(sDt.getFullYear(), sDt.getMonth(), sDt.getDate() + 4);
+          selectEmp.value = state.filters.employeeId !== 'ALL' ? state.filters.employeeId : state.employees[0].id;
+          startInput.value = toIsoDate(sDt);
+          endInput.value = toIsoDate(eDt);
+          statusInput.value = 'Aprobada';
+          noteInput.value = '';
+        }
+
+        updateVacationFormPreview();
+        openModal('vacationModal');
+      }
+
+      function updateVacationFormPreview() {
+        const empId = document.getElementById('vacEmployeeId').value;
+        const startStr = document.getElementById('vacStartDate').value;
+        const endStr = document.getElementById('vacEndDate').value;
+        const editingVacId = document.getElementById('vacId').value;
+
+        const previewEl = document.getElementById('vacComputedPreview');
+        const balanceHintEl = document.getElementById('vacEmployeeBalanceHint');
+        const valBox = document.getElementById('vacFormValidationBox');
+
+        const emp = getEmployeeById(empId);
+        const days = calculatePeriodDays(startStr, endStr, state.dayMode);
+
+        if (previewEl) {
+          previewEl.textContent = `${days} ${days === 1 ? 'día' : 'días'} (${state.dayMode === 'business' ? 'hábiles' : 'corridos'})`;
+        }
+
+        if (emp && balanceHintEl) {
+          const alreadyTaken = state.vacations
+            .filter((v) => v.employeeId === emp.id && v.id !== editingVacId)
+            .reduce((sum, v) => sum + calculatePeriodDays(v.startDate, v.endDate, state.dayMode), 0);
+          const remainingAfter = (emp.annualQuota || 0) - alreadyTaken - days;
+          balanceHintEl.textContent = `Cupo anual: ${emp.annualQuota}d · Ya tomados: ${alreadyTaken}d · Saldo tras este período: ${remainingAfter}d`;
+        }
+
+        if (!valBox) return;
+
+        const messages = [];
+        let boxTone = 'bg-amber-50 border-amber-200 text-amber-800';
+
+        const startDt = parseIsoDate(startStr);
+        const endDt = parseIsoDate(endStr);
+        if (!startDt || !endDt || endDt < startDt) {
+          messages.push('La fecha de fin debe ser igual o posterior a la fecha de inicio.');
+          boxTone = 'bg-rose-50 border-rose-200 text-rose-800';
+        } else if (days === 0) {
+          messages.push('El rango seleccionado solo incluye fines de semana (0 días hábiles).');
+        }
+
+        if (emp && days > 0) {
+          const alreadyTaken = state.vacations
+            .filter((v) => v.employeeId === emp.id && v.id !== editingVacId)
+            .reduce((sum, v) => sum + calculatePeriodDays(v.startDate, v.endDate, state.dayMode), 0);
+          if (alreadyTaken + days > emp.annualQuota) {
+            messages.push(`Supera el cupo anual de ${emp.name} (${alreadyTaken + days} de ${emp.annualQuota} días).`);
+            boxTone = 'bg-rose-50 border-rose-200 text-rose-800';
+          }
+
+          const selfOverlap = state.vacations.some(
+            (v) => v.employeeId === emp.id && v.id !== editingVacId && !(endStr < v.startDate || startStr > v.endDate)
+          );
+          if (selfOverlap) {
+            messages.push('Este rango se superpone con otro período ya cargado para el mismo empleado.');
+            boxTone = 'bg-rose-50 border-rose-200 text-rose-800';
+          }
+
+          let peakAbsent = 0;
+          let areaPeak = 0;
+          const areaMax = getAreaThreshold(emp.area);
+          const cursor = new Date(startDt.getTime());
+          while (cursor <= endDt) {
+            const iso = toIsoDate(cursor);
+            if (!isWeekend(cursor)) {
+              const ev = evaluateDay(iso);
+              const alreadyAbsentInRange = ev.absentEmployees.filter((x) => x.employee.id !== emp.id);
+              const totalIfAdded = alreadyAbsentInRange.length + 1;
+              const areaIfAdded = alreadyAbsentInRange.filter((x) => x.employee.area === emp.area).length + 1;
+              if (totalIfAdded > peakAbsent) peakAbsent = totalIfAdded;
+              if (areaIfAdded > areaPeak) areaPeak = areaIfAdded;
+            }
+            cursor.setDate(cursor.getDate() + 1);
+          }
+
+          if (areaPeak > areaMax || peakAbsent > state.thresholds.globalMax) {
+            messages.push(`Riesgo operativo detectado: pico de ${peakAbsent} ausentes globales y ${areaPeak} en ${emp.area} (máx. área: ${areaMax}).`);
+            boxTone = 'bg-rose-50 border-rose-200 text-rose-800';
+          } else if (areaPeak === areaMax || peakAbsent === state.thresholds.globalMax) {
+            messages.push(`Precaución: alcanza el umbral configurado en el rango elegido.`);
+          }
+        }
+
+        if (messages.length > 0) {
+          valBox.className = `p-3 rounded-xl text-xs border ${boxTone} space-y-1`;
+          valBox.innerHTML = messages.map((m) => `<p>• ${escapeHtml(m)}</p>`).join('');
+          valBox.classList.remove('hidden');
+        } else {
+          valBox.classList.add('hidden');
+          valBox.innerHTML = '';
+        }
+      }
+
+      function handleVacationSubmit(e) {
+        e.preventDefault();
+        const id = document.getElementById('vacId').value.trim();
+        const employeeId = document.getElementById('vacEmployeeId').value;
+        const startDate = document.getElementById('vacStartDate').value;
+        const endDate = document.getElementById('vacEndDate').value;
+        const status = document.getElementById('vacStatus').value;
+        const note = document.getElementById('vacNote').value.trim();
+
+        const startDt = parseIsoDate(startDate);
+        const endDt = parseIsoDate(endDate);
+        if (!employeeId || !startDt || !endDt || endDt < startDt) {
+          showToast('Verificá el empleado y que la fecha fin no sea anterior a la de inicio.', 'error');
+          return;
+        }
+
+        const emp = getEmployeeById(employeeId);
+        if (!emp) {
+          showToast('El empleado seleccionado no existe.', 'error');
+          return;
+        }
+
+        const selfOverlap = state.vacations.some(
+          (v) => v.employeeId === employeeId && v.id !== id && !(endDate < v.startDate || startDate > v.endDate)
+        );
+        if (selfOverlap) {
+          showToast(`${emp.name} ya tiene un período cargado en esas fechas.`, 'error');
+          return;
+        }
+
+        const days = calculatePeriodDays(startDate, endDate, state.dayMode);
+        const alreadyTaken = state.vacations
+          .filter((v) => v.employeeId === employeeId && v.id !== id)
+          .reduce((sum, v) => sum + calculatePeriodDays(v.startDate, v.endDate, state.dayMode), 0);
+
+        if (alreadyTaken + days > emp.annualQuota) {
+          showToast(`Aviso: supera el cupo de ${emp.annualQuota} días, pero se guardará para revisión.`, 'warning');
+        }
+
+        if (id) {
+          const idx = state.vacations.findIndex((v) => v.id === id);
+          if (idx !== -1) {
+            state.vacations[idx] = { ...state.vacations[idx], employeeId, startDate, endDate, status, note };
+            showToast('Período de vacaciones actualizado.', 'success');
+          }
+        } else {
+          state.vacations.push({
+            id: 'vac-' + Date.now(),
+            employeeId,
+            startDate,
+            endDate,
+            status,
+            note
+          });
+          showToast('Vacaciones cargadas en el almanaque.', 'success');
+        }
+
+        saveState();
+        closeModal('vacationModal');
+        renderAll();
+      }
+
+      function confirmDeleteVacation(vacId) {
+        openConfirmModal(
+          'Eliminar período de vacaciones',
+          '¿Deseás eliminar este registro de vacaciones del almanaque?',
+          () => {
+            state.vacations = state.vacations.filter((v) => v.id !== vacId);
+            saveState();
+            renderAll();
+            showToast('Período eliminado.', 'info');
+          }
+        );
+      }
+
+      function openThresholdModal() {
+        const globalInput = document.getElementById('globalMaxAbsent');
+        const areaInputsWrap = document.getElementById('areaThresholdsInputs');
+        if (globalInput) globalInput.value = state.thresholds.globalMax || 2;
+
+        const areas = getAllAreas();
+        if (areaInputsWrap) {
+          areaInputsWrap.innerHTML = areas.map((area) => {
+            const val = getAreaThreshold(area);
+            return `
+              <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-200/80">
+                <label for="areaMax-${escapeAttr(area)}" class="text-xs font-semibold text-slate-700">${escapeHtml(area)}</label>
+                <input id="areaMax-${escapeAttr(area)}" data-area-threshold="${escapeAttr(area)}" type="number" min="1" max="30" value="${val}" class="w-24 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-right focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+              </div>
+            `;
+          }).join('');
+        }
+
+        openModal('thresholdModal');
+      }
+
+      function handleThresholdSubmit(e) {
+        e.preventDefault();
+        const gVal = parseInt(document.getElementById('globalMaxAbsent').value, 10);
+        if (isNaN(gVal) || gVal < 1) {
+          showToast('El umbral global debe ser al menos 1.', 'error');
+          return;
+        }
+        state.thresholds.globalMax = gVal;
+
+        document.querySelectorAll('[data-area-threshold]').forEach((inp) => {
+          const area = inp.dataset.areaThreshold;
+          const v = parseInt(inp.value, 10);
+          state.thresholds.byArea[area] = (!isNaN(v) && v >= 1) ? v : 1;
+        });
+
+        saveState();
+        closeModal('thresholdModal');
+        renderAll();
+        showToast('Umbrales operativos actualizados.', 'success');
+      }
+
+      let pendingConfirmCallback = null;
+      function openConfirmModal(title, message, onAccept) {
+        setText('confirmModalTitle', title);
+        setText('confirmModalMessage', message);
+        pendingConfirmCallback = onAccept;
+        openModal('confirmModal');
+      }
+
+      // =========================================================================
+      // 7. EXPORTACIÓN A PDF (JSPDF + AUTOTABLE CON FALLBACK A WINDOW.PRINT)
+      // =========================================================================
+      function exportToPDF() {
+        try {
+          const hasJsPdf = Boolean(window.jspdf && window.jspdf.jsPDF);
+          const doc = hasJsPdf ? new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }) : null;
+          const hasAutoTable = Boolean(doc && typeof doc.autoTable === 'function');
+
+          if (!hasJsPdf || !hasAutoTable) {
+            showToast('Abriendo vista de impresión para guardar como PDF...', 'info');
+            renderPrintSummary();
+            window.print();
+            return;
+          }
+
+          const nowStr = new Date().toLocaleString('es-AR');
+          const filteredVacs = [...getFilteredVacations()].sort((a, b) => a.startDate.localeCompare(b.startDate));
+          const riskRanges = computeRiskRanges();
+
+          doc.setFillColor(15, 23, 42);
+          doc.rect(0, 0, 210, 26, 'F');
+          doc.setTextColor(255, 255, 255);
+          doc.setFontSize(15);
+          doc.setFont(undefined, 'bold');
+          doc.text(state.companyName || 'Empresa', 14, 12);
+          doc.setFontSize(9);
+          doc.setFont(undefined, 'normal');
+          doc.text('Reporte de Vacaciones, Continuidad Operativa y Saldo de Días', 14, 19);
+          doc.text(`Emitido: ${nowStr}`, 196, 15, { align: 'right' });
+
+          let yPos = 34;
+
+          doc.setTextColor(51, 65, 85);
+          doc.setFontSize(9);
+          const empFilterLabel = state.filters.employeeId === 'ALL'
+            ? 'Todos'
+            : (getEmployeeById(state.filters.employeeId)?.name || state.filters.employeeId);
+          doc.text(
+            `Cómputo: ${state.dayMode === 'business' ? 'Días hábiles (Lun-Vie)' : 'Días corridos'} | Umbral global máx.: ${state.thresholds.globalMax} | Filtros: Área=${state.filters.area}, Empleado=${empFilterLabel}, Estado=${state.filters.status}`,
+            14,
+            yPos,
+            { maxWidth: 182 }
+          );
+          yPos += 8;
+
+          doc.setTextColor(15, 23, 42);
+          doc.setFontSize(11);
+          doc.setFont(undefined, 'bold');
+          doc.text('1. Riesgo Operativo y Solapamientos Detectados', 14, yPos);
+          yPos += 3;
+
+          if (riskRanges.length === 0) {
+            yPos += 5;
+            doc.setFontSize(9);
+            doc.setFont(undefined, 'normal');
+            doc.setTextColor(21, 128, 61);
+            doc.text('Sin conflictos ni superaciones de umbral detectadas en el período filtrado.', 14, yPos);
+            yPos += 8;
+          } else {
+            doc.autoTable({
+              startY: yPos + 1,
+              head: [['Rango de Fechas', 'Días', 'Nivel', 'Motivo / Umbral', 'Personal Coincidente']],
+              body: riskRanges.map((r) => [
+                `${formatReadableDate(r.startDate)} al ${formatReadableDate(r.endDate)}`,
+                String(r.daysCount),
+                r.level === 'critical' ? 'CRÍTICO' : 'ALERTA',
+                r.reasons.join(' · '),
+                r.absentEmployees.map((x) => `${x.employee.name} (${x.employee.area})`).join(', ')
+              ]),
+              styles: { fontSize: 8, cellPadding: 2 },
+              headStyles: { fillColor: [185, 28, 28] },
+              margin: { left: 14, right: 14 }
+            });
+            yPos = doc.lastAutoTable.finalY + 8;
+          }
+
+          doc.setTextColor(15, 23, 42);
+          doc.setFontSize(11);
+          doc.setFont(undefined, 'bold');
+          doc.text('2. Saldo Anual de Vacaciones por Empleado', 14, yPos);
+
+          doc.autoTable({
+            startY: yPos + 3,
+            head: [['Empleado', 'Área', 'Puesto', 'Cupo Anual', 'Tomados', 'Disponibles']],
+            body: state.employees.map((emp) => {
+              const taken = state.vacations
+                .filter((v) => v.employeeId === emp.id)
+                .reduce((acc, v) => acc + calculatePeriodDays(v.startDate, v.endDate, state.dayMode), 0);
+              const rem = (emp.annualQuota || 0) - taken;
+              return [emp.name, emp.area, emp.role, String(emp.annualQuota), String(taken), String(rem)];
+            }),
+            styles: { fontSize: 8, cellPadding: 2 },
+            headStyles: { fillColor: [15, 23, 42] },
+            margin: { left: 14, right: 14 }
+          });
+          yPos = doc.lastAutoTable.finalY + 8;
+
+          doc.setTextColor(15, 23, 42);
+          doc.setFontSize(11);
+          doc.setFont(undefined, 'bold');
+          doc.text('3. Detalle Cronológico de Vacaciones', 14, yPos);
+
+          doc.autoTable({
+            startY: yPos + 3,
+            head: [['Empleado', 'Área', 'Inicio', 'Fin', 'Días', 'Estado', 'Nota']],
+            body: filteredVacs.map((v) => {
+              const emp = getEmployeeById(v.employeeId);
+              return [
+                emp ? emp.name : '-',
+                emp ? emp.area : '-',
+                formatReadableDate(v.startDate),
+                formatReadableDate(v.endDate),
+                String(calculatePeriodDays(v.startDate, v.endDate, state.dayMode)),
+                v.status,
+                v.note || '-'
+              ];
+            }),
+            styles: { fontSize: 8, cellPadding: 2 },
+            headStyles: { fillColor: [79, 70, 229] },
+            margin: { left: 14, right: 14 }
+          });
+
+          const fileSlug = (state.companyName || 'reporte-vacaciones')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '');
+          doc.save(`${fileSlug || 'vacaciones'}-${toIsoDate(new Date())}.pdf`);
+          showToast('PDF generado y descargado correctamente.', 'success');
+        } catch (err) {
+          console.error('Error generando PDF con jsPDF:', err);
+          showToast('Usando vista de impresión alternativa para exportar a PDF.', 'warning');
+          renderPrintSummary();
+          window.print();
+        }
+      }
+
+      // =========================================================================
+      // 8. RESPALDO JSON, RESTAURAR EJEMPLO Y LIMPIAR DATOS
+      // =========================================================================
+      function exportJsonBackup() {
+        try {
+          const payload = JSON.stringify(state, null, 2);
+          const blob = new Blob([payload], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `vacaciones-operativa-backup-${toIsoDate(new Date())}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('Respaldo JSON exportado.', 'success');
+        } catch (err) {
+          console.error('Error exportando JSON:', err);
+          showToast('No se pudo exportar el archivo JSON.', 'error');
+        }
+      }
+
+      function handleImportJson(e) {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(String(ev.target?.result || '{}'));
+            if (!Array.isArray(parsed.employees) || !Array.isArray(parsed.vacations)) {
+              showToast('El archivo JSON no tiene la estructura esperada.', 'error');
+              return;
+            const seed = createSampleData();
+            state = {
+              ...seed,
+              ...parsed,
+              areasCatalog: Array.isArray(parsed.areasCatalog) && parsed.areasCatalog.length > 0
+                ? parsed.areasCatalog
+                : Array.from(new Set(parsed.employees.map((em) => em.area).filter(Boolean))),
+              filters: { ...seed.filters, ...(parsed.filters || {}) },
+              thresholds: {
+                globalMax: parsed.thresholds?.globalMax ?? 2,
+                byArea: { ...(parsed.thresholds?.byArea || {}) }
+              }
+            };
+            saveState();
+            hydrateSyncInputs();
+            renderAll();
+            showToast('Datos importados desde JSON con éxito.', 'success');
+          } catch (err) {
+            console.error('JSON inválido:', err);
+            showToast('Archivo JSON inválido o dañado.', 'error');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // =========================================================================
+      // 9. HELPERS DE UI Y EVENT LISTENERS
+      // =========================================================================
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+
+        const styles = {
+          success: 'bg-emerald-900 text-white border-emerald-700',
+          warning: 'bg-amber-900 text-white border-amber-700',
+          error: 'bg-rose-900 text-white border-rose-700',
+          info: 'bg-slate-900 text-white border-slate-700'
+        };
+
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs sm:text-sm font-medium shadow-card transition-all ${styles[type] || styles.info}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(6px)';
+          setTimeout(() => toast.remove(), 220);
+        }, 3200);
+      }
+
+      function statusBadgeClass(status) {
+        if (status === 'Aprobada') return 'bg-emerald-100 text-emerald-800';
+        if (status === 'Pendiente') return 'bg-amber-100 text-amber-800';
+        return 'bg-indigo-100 text-indigo-800';
+      }
+
+      function setText(id, text) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function escapeAttr(str) {
+        return escapeHtml(str);
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeTab = btn.dataset.tab;
+            saveState();
+            renderActiveTab();
+          });
+        });
+
+        document.getElementById('filterArea')?.addEventListener('change', (e) => {
+          state.filters.area = e.target.value;
+          saveState();
+          renderAll();
+        });
+
+        document.getElementById('filterEmployee')?.addEventListener('change', (e) => {
+          state.filters.employeeId = e.target.value;
+          saveState();
+          renderAll();
+        });
+
+        document.getElementById('filterStatus')?.addEventListener('change', (e) => {
+          state.filters.status = e.target.value;
+          saveState();
+          renderAll();
+        });
+
+        document.getElementById('filterAlertsOnly')?.addEventListener('change', (e) => {
+          state.filters.alertsOnly = e.target.checked;
+          saveState();
+          renderAll();
+        });
+
+        document.getElementById('modeBusinessBtn')?.addEventListener('click', () => {
+          state.dayMode = 'business';
+          saveState();
+          renderAll();
+          if (!document.getElementById('vacationModal')?.classList.contains('hidden')) {
+            updateVacationFormPreview();
+          }
+        });
+
+        document.getElementById('modeCalendarBtn')?.addEventListener('click', () => {
+          state.dayMode = 'calendar';
+          saveState();
+          renderAll();
+          if (!document.getElementById('vacationModal')?.classList.contains('hidden')) {
+            updateVacationFormPreview();
+          }
+        });
+
+        document.getElementById('prevMonthBtn')?.addEventListener('click', () => {
+          const dt = parseIsoDate(state.currentMonthDate) || new Date();
+          state.currentMonthDate = toIsoDate(new Date(dt.getFullYear(), dt.getMonth() - 1, 1));
+          saveState();
+          renderCalendar();
+        });
+
+        document.getElementById('nextMonthBtn')?.addEventListener('click', () => {
+          const dt = parseIsoDate(state.currentMonthDate) || new Date();
+          state.currentMonthDate = toIsoDate(new Date(dt.getFullYear(), dt.getMonth() + 1, 1));
+          saveState();
+          renderCalendar();
+        });
+
+        document.getElementById('todayBtn')?.addEventListener('click', () => {
+          const now = new Date();
+          state.currentMonthDate = toIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+          state.selectedDateStr = toIsoDate(now);
+          saveState();
+          renderCalendar();
+        });
+
+        document.getElementById('ganttRangeSelect')?.addEventListener('change', (e) => {
+          state.ganttRange = e.target.value;
+          saveState();
+          renderGantt();
+        });
+
+        document.getElementById('openNewVacationBtn')?.addEventListener('click', () => openVacationModal());
+        document.getElementById('openNewVacationBtn2')?.addEventListener('click', () => openVacationModal());
+        document.getElementById('openNewEmployeeBtn')?.addEventListener('click', () => openEmployeeModal());
+        document.getElementById('openAreasManagerBtn')?.addEventListener('click', () => openAreasManagerModal());
+        document.getElementById('openAreasManagerBtn2')?.addEventListener('click', () => openAreasManagerModal());
+        document.getElementById('openThresholdModalBtn')?.addEventListener('click', () => openThresholdModal());
+        document.getElementById('openThresholdModalBtn2')?.addEventListener('click', () => openThresholdModal());
+
+        // Interacción libre en campo Área del modal de empleado
+        document.getElementById('empArea')?.addEventListener('input', (e) => {
+          renderEmployeeAreaSuggestions(e.target.value);
+        });
+
+        document.getElementById('toggleInlineNewAreaBtn')?.addEventListener('click', () => {
+          const panel = document.getElementById('inlineNewAreaPanel');
+          if (panel) {
+            panel.classList.toggle('hidden');
+            if (!panel.classList.contains('hidden')) {
+              document.getElementById('inlineNewAreaName')?.focus();
+            }
+          }
+        });
+
+        document.getElementById('confirmInlineNewAreaBtn')?.addEventListener('click', () => {
+          const nameInp = document.getElementById('inlineNewAreaName');
+          const maxInp = document.getElementById('inlineNewAreaMax');
+          const areaField = document.getElementById('empArea');
+          const clean = normalizeAreaName(nameInp.value);
+          const maxVal = Math.max(1, parseInt(maxInp.value, 10) || 1);
+
+          if (!clean) {
+            showToast('Escribí el nombre de la nueva área.', 'error');
+            return;
+          }
+
+          const canonical = ensureAreaRegistered(clean, maxVal);
+          state.thresholds.byArea[canonical] = maxVal;
+          saveState();
+
+          if (areaField) {
+            areaField.value = canonical;
+            areaField.focus();
+          }
+          nameInp.value = '';
+          maxInp.value = '1';
+          document.getElementById('inlineNewAreaPanel')?.classList.add('hidden');
+          renderEmployeeAreaSuggestions(canonical);
+          populateFilterOptions();
+          showToast(`Área "${canonical}" creada y seleccionada.`, 'success');
+        });
+
+        document.getElementById('createAreaForm')?.addEventListener('submit', handleCreateAreaSubmit);
+
+        document.getElementById('editCompanyBtn')?.addEventListener('click', () => {
+          document.getElementById('companyNameInput').value = state.companyName;
+          openModal('companyModal');
+        });
+
+        document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+          btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+        });
+
+        ['employeeModal', 'areasManagerModal', 'vacationModal', 'thresholdModal', 'companyModal', 'confirmModal'].forEach((modalId) => {
+          document.getElementById(modalId)?.addEventListener('click', (e) => {
+            if (e.target.id === modalId) closeModal(modalId);
+          });
+        });
+
+        document.getElementById('employeeForm')?.addEventListener('submit', handleEmployeeSubmit);
+        document.getElementById('vacationForm')?.addEventListener('submit', handleVacationSubmit);
+        document.getElementById('thresholdForm')?.addEventListener('submit', handleThresholdSubmit);
+
+        document.getElementById('companyForm')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const val = document.getElementById('companyNameInput').value.trim();
+          if (val) {
+            state.companyName = val;
+            saveState();
+            closeModal('companyModal');
+            renderAll();
+            showToast('Nombre de empresa actualizado.', 'success');
+          }
+        });
+
+        ['vacEmployeeId', 'vacStartDate', 'vacEndDate'].forEach((id) => {
+          document.getElementById(id)?.addEventListener('change', updateVacationFormPreview);
+        });
+
+        document.getElementById('confirmCancelBtn')?.addEventListener('click', () => {
+          pendingConfirmCallback = null;
+          closeModal('confirmModal');
+        });
+        document.getElementById('confirmAcceptBtn')?.addEventListener('click', () => {
+          if (typeof pendingConfirmCallback === 'function') {
+            pendingConfirmCallback();
+          }
+          pendingConfirmCallback = null;
+          closeModal('confirmModal');
+        });
+
+        document.getElementById('exportPdfBtn')?.addEventListener('click', exportToPDF);
+
+        document.getElementById('exportJsonBtn')?.addEventListener('click', exportJsonBackup);
+        document.getElementById('importJsonInput')?.addEventListener('change', handleImportJson);
+
+        document.getElementById('connectSyncBtn')?.addEventListener('click', () => connectSharedWorkspace(true));
+        document.getElementById('disconnectSyncBtn')?.addEventListener('click', disconnectSharedWorkspace);
+
+        document.getElementById('loadSampleBtn')?.addEventListener('click', () => {
+          openConfirmModal(
+            'Cargar datos de ejemplo',
+            'Esto cargará empleados, áreas y vacaciones de prueba para explorar el almanaque y las alertas.',
+            () => {
+              const prevSync = { ...state.sharedSync };
+              state = { ...createSampleData(), sharedSync: prevSync };
+              saveState();
+              renderAll();
+              showToast('Datos de ejemplo cargados.', 'success');
+            }
+          );
+        });
+
+        document.getElementById('clearAllDataBtn')?.addEventListener('click', () => {
+          openConfirmModal(
+            'Limpiar todos los datos',
+            'Se vaciarán empleados, áreas y vacaciones para empezar desde cero.',
+            () => {
+              const prevSync = { ...state.sharedSync };
+              state = { ...createEmptyState(), sharedSync: prevSync };
+              saveState();
+              renderAll();
+              showToast('Datos vaciados. Listo para cargar desde cero.', 'info');
+            }
+          );
+        });
+      }
+
+      setupDynamicPWA();
+      bindEvents();
+      hydrateSyncInputs();
+      renderAll();
+      if (state.sharedSync?.enabled && state.sharedSync.roomCode && state.sharedSync.apiKey && state.sharedSync.projectId) {
+        connectSharedWorkspace(false);
+      }
+    })();
+  </script>
+</body>
+</html>
