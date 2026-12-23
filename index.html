@@ -115,7 +115,7 @@
             <div class="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
               <span>Empresa:</span>
               <button id="editCompanyBtn" type="button" class="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-indigo-600 transition-colors focus:outline-none" title="Editar nombre de la empresa">
-                <span id="companyNameDisplay">Operaciones del Sur S.A.</span>
+                <span id="companyNameDisplay">Mi Empresa</span>
                 <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                 </svg>
@@ -131,6 +131,13 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
             Instalar App
+          </button>
+
+          <button id="openHolidaysBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-soft transition-all">
+            <svg class="w-4 h-4 text-sky-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <span>Feriados</span>
           </button>
 
           <button id="openAreasManagerBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-soft transition-all">
@@ -171,7 +178,7 @@
     <div class="flex items-start justify-between">
       <div>
         <p class="text-xs uppercase tracking-wider font-semibold text-slate-500">Reporte Operativo de Ausencias y Continuidad</p>
-        <h1 id="printCompanyTitle" class="text-2xl font-bold text-slate-900 mt-0.5">Operaciones del Sur S.A.</h1>
+        <h1 id="printCompanyTitle" class="text-2xl font-bold text-slate-900 mt-0.5">Mi Empresa</h1>
         <p id="printFiltersSummary" class="text-xs text-slate-600 mt-1"></p>
       </div>
       <div class="text-right text-xs text-slate-600">
@@ -307,14 +314,30 @@
       <!-- Columna Principal (8 columnas en xl) -->
       <div class="xl:col-span-8 space-y-6">
 
-        <!-- VISTA 1: ALMANAQUE MENSUAL -->
+        <!-- VISTA 1: ALMANAQUE MENSUAL INTERACTIVO -->
         <section id="view-calendar" class="view-section bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-soft print-shadow-none">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100 no-print">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-slate-100 no-print">
             <div>
               <h2 id="calendarMonthTitle" class="text-lg sm:text-xl font-bold text-slate-900 capitalize">Mes Año</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Haz clic en cualquier día para inspeccionar cobertura, ausencias y solapamientos.</p>
+              <p class="text-xs text-slate-500 mt-0.5">Clic en un día para ver cobertura o cargar vacación; clic en un chip de empleado para editar su período.</p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <select id="calendarMonthSelect" aria-label="Seleccionar mes" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-50 border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                <option value="0">Enero</option>
+                <option value="1">Febrero</option>
+                <option value="2">Marzo</option>
+                <option value="3">Abril</option>
+                <option value="4">Mayo</option>
+                <option value="5">Junio</option>
+                <option value="6">Julio</option>
+                <option value="7">Agosto</option>
+                <option value="8">Septiembre</option>
+                <option value="9">Octubre</option>
+                <option value="10">Noviembre</option>
+                <option value="11">Diciembre</option>
+              </select>
+              <select id="calendarYearSelect" aria-label="Seleccionar año" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-50 border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"></select>
+
               <button id="prevMonthBtn" type="button" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 transition-colors" title="Mes anterior" aria-label="Mes anterior">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
@@ -331,23 +354,34 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-xs text-slate-600 border-b border-slate-100">
-            <span class="inline-flex items-center gap-1.5">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-              OK / Normal
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-              Alerta / Precaución (alcanza umbral)
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>
-              Crítico / Riesgo Operativo (supera umbral o área sin cobertura)
-            </span>
-            <span class="inline-flex items-center gap-1.5 text-slate-400">
-              <span class="w-2.5 h-2.5 rounded-sm bg-slate-200"></span>
-              Fin de semana
-            </span>
+          <div class="flex flex-wrap items-center justify-between gap-3 py-3 text-xs text-slate-600 border-b border-slate-100">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                OK / Normal
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                Alerta / Precaución (alcanza umbral)
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>
+                Crítico / Riesgo Operativo
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-slate-500">
+                <span class="w-2.5 h-2.5 rounded-sm bg-sky-200 border border-sky-400"></span>
+                Feriado
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-slate-400">
+                <span class="w-2.5 h-2.5 rounded-sm bg-slate-200"></span>
+                Fin de semana
+              </span>
+            </div>
+
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none no-print">
+              <input id="excludeHolidaysCheckbox" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+              <span>Excluir feriados del cómputo hábil</span>
+            </label>
           </div>
 
           <div class="grid grid-cols-7 gap-1.5 sm:gap-2 mt-4 text-center text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider">
@@ -368,7 +402,12 @@
                 <h3 id="selectedDayTitle" class="text-sm sm:text-base font-bold text-slate-900">Detalle del día</h3>
                 <p id="selectedDaySubtitle" class="text-xs text-slate-500"></p>
               </div>
-              <span id="selectedDayStatusBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold self-start"></span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button id="quickLoadOnSelectedDayBtn" type="button" class="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 transition-colors no-print">
+                  + Cargar vacación este día
+                </button>
+                <span id="selectedDayStatusBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold"></span>
+              </div>
             </div>
             <div id="selectedDayContent" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm"></div>
           </div>
@@ -444,7 +483,7 @@
             <div>
               <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
                 <span>Riesgo Operativo</span>
-                <span id="riskBadgeCount" class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">0</span>
+                <span id="riskBadgeCount" class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">0</span>
               </h2>
               <p class="text-xs text-slate-500 mt-0.5">Solapamientos, picos de ausencia y ventanas sugeridas.</p>
             </div>
@@ -498,51 +537,6 @@
           </div>
         </section>
 
-        <!-- Panel Opcional de Sincronización Compartida (Sala / Equipo en Tiempo Real) -->
-        <section aria-label="Sincronización compartida" class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-soft no-print">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900">Edición Compartida (2+ Personas)</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Opcional: sincronizá un mismo espacio de trabajo en tiempo real o usá solo el modo local.</p>
-            </div>
-            <span id="syncStatusPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">Modo Local</span>
-          </div>
-
-          <div class="mt-3 space-y-2.5 text-xs">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div>
-                <label for="syncRoomCode" class="block text-[11px] font-semibold text-slate-700 mb-1">Código de sala / equipo</label>
-                <input id="syncRoomCode" type="text" placeholder="Ej. equipo-operaciones-2026" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
-              </div>
-              <div>
-                <label for="syncApiKey" class="block text-[11px] font-semibold text-slate-700 mb-1">Firebase API Key</label>
-                <input id="syncApiKey" type="password" placeholder="AIzaSy..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
-              </div>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div>
-                <label for="syncProjectId" class="block text-[11px] font-semibold text-slate-700 mb-1">Firebase Project ID</label>
-                <input id="syncProjectId" type="text" placeholder="mi-proyecto-firebase" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
-              </div>
-              <div>
-                <label for="syncAppId" class="block text-[11px] font-semibold text-slate-700 mb-1">Firebase App ID</label>
-                <input id="syncAppId" type="text" placeholder="1:123456:web:abcdef" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
-              </div>
-            </div>
-            <div class="flex items-center justify-between gap-2 pt-1">
-              <span id="syncUserIdInfo" class="text-[11px] text-slate-500 truncate">Sin conexión remota activa</span>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button id="disconnectSyncBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
-                  Solo Local
-                </button>
-                <button id="connectSyncBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">
-                  Conectar Sala
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
       </aside>
     </div>
 
@@ -584,7 +578,6 @@
           <input id="empName" type="text" required placeholder="Ej. Valentina Gómez" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
         </div>
 
-        <!-- Combo Box Editable de Área / Equipo con Autocompletado, Sugerencias y Creación Rápida -->
         <div class="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/80 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <label for="empArea" class="block text-xs font-bold text-slate-800">Área / Equipo *</label>
@@ -593,19 +586,16 @@
             </button>
           </div>
 
-          <div class="relative">
-            <input
-              id="empArea"
-              name="empArea"
-              type="text"
-              required
-              autocomplete="off"
-              placeholder="Escribí o elegí un área (ej. Calidad, Turno Noche, RRHH)..."
-              class="w-full px-3 py-2 rounded-xl text-sm bg-white border border-slate-200 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-            />
-          </div>
+          <input
+            id="empArea"
+            name="empArea"
+            type="text"
+            required
+            autocomplete="off"
+            placeholder="Escribí o elegí un área (ej. Operaciones, Ventas, Logística)..."
+            class="w-full px-3 py-2 rounded-xl text-sm bg-white border border-slate-200 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+          />
 
-          <!-- Chips de áreas existentes para selección inmediata con 1 clic -->
           <div>
             <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
               Áreas disponibles (clic para asignar):
@@ -613,7 +603,6 @@
             <div id="empAreaSuggestions" class="flex flex-wrap gap-1.5"></div>
           </div>
 
-          <!-- Sub-panel inline opcional para crear un área con umbral propio al instante -->
           <div id="inlineNewAreaPanel" class="hidden pt-2 border-t border-slate-200/80 space-y-2">
             <p class="text-[11px] font-semibold text-indigo-900">Crear área nueva y asignarla:</p>
             <div class="flex items-center gap-2">
@@ -676,7 +665,6 @@
         </button>
       </div>
 
-      <!-- Formulario para agregar nueva área -->
       <form id="createAreaForm" class="mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
         <div class="flex-1">
           <label for="newAreaNameInput" class="block text-xs font-semibold text-slate-700 mb-1">Nueva área</label>
@@ -691,7 +679,6 @@
         </button>
       </form>
 
-      <!-- Lista editable de áreas existentes -->
       <div id="areasManagerList" class="mt-4 space-y-2.5"></div>
 
       <div class="flex items-center justify-end gap-2 pt-4 mt-4 border-t border-slate-100">
@@ -760,13 +747,18 @@
           <input id="vacNote" type="text" placeholder="Ej. Cubre turno Martín Suárez" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-          <button type="button" data-close-modal="vacationModal" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
-            Cancelar
+        <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+          <button id="deleteVacationFromModalBtn" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50">
+            Eliminar período
           </button>
-          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs">
-            Guardar Vacación
-          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" data-close-modal="vacationModal" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+              Cancelar
+            </button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs">
+              Guardar Vacación
+            </button>
+          </div>
         </div>
       </form>
     </div>
@@ -815,7 +807,46 @@
     </div>
   </div>
 
-  <!-- MODAL 5: Edición Rápida de Nombre de Empresa -->
+  <!-- MODAL 5: Feriados Opcionales -->
+  <div id="holidaysModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="holidaysModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 shadow-card max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 id="holidaysModalTitle" class="text-base font-bold text-slate-900">Feriados / Días No Laborables</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Marcan el almanaque y, si activás la opción, no computan como días hábiles.</p>
+        </div>
+        <button type="button" data-close-modal="holidaysModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="createHolidayForm" class="mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
+        <div class="w-full sm:w-40">
+          <label for="newHolidayDate" class="block text-xs font-semibold text-slate-700 mb-1">Fecha *</label>
+          <input id="newHolidayDate" type="date" required class="w-full px-2.5 py-2 rounded-xl text-xs bg-white border border-slate-200" />
+        </div>
+        <div class="flex-1">
+          <label for="newHolidayName" class="block text-xs font-semibold text-slate-700 mb-1">Motivo / Feriado *</label>
+          <input id="newHolidayName" type="text" required placeholder="Ej. Feriado nacional, Día del gremio..." class="w-full px-3 py-2 rounded-xl text-xs bg-white border border-slate-200" />
+        </div>
+        <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white whitespace-nowrap">
+          + Agregar
+        </button>
+      </form>
+
+      <div id="holidaysList" class="mt-4 space-y-2"></div>
+
+      <div class="flex items-center justify-end gap-2 pt-4 mt-4 border-t border-slate-100">
+        <button type="button" data-close-modal="holidaysModal" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white">
+          Listo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 6: Edición Rápida de Nombre de Empresa -->
   <div id="companyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="companyModalTitle">
     <div class="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-6 shadow-card">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -839,7 +870,7 @@
     </div>
   </div>
 
-  <!-- MODAL 6: Confirmación Elegante -->
+  <!-- MODAL 7: Confirmación Elegante -->
   <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
     <div class="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-6 shadow-card">
       <h3 id="confirmModalTitle" class="text-base font-bold text-slate-900">Confirmar acción</h3>
@@ -855,12 +886,8 @@
     </div>
   </div>
 
-  <!-- Lógica Completa de la PWA, Áreas Libres, Almanaque, Riesgo Operativo y Exportación PDF -->
-  <script type="module">
-    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
-    import { getAuth, signInAnonymously, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-    import { getFirestore, doc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
-
+  <!-- Lógica Completa de la PWA, Almanaque Mensual Interactivo, Áreas Libres, Riesgo Operativo y Exportación PDF -->
+  <script>
     (() => {
       'use strict';
 
@@ -900,7 +927,7 @@
 
           if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
             const swCode = `
-              const CACHE_NAME = 'vacaciones-operativa-v1';
+              const CACHE_NAME = 'vacaciones-operativa-v2';
               self.addEventListener('install', (event) => {
                 self.skipWaiting();
                 event.waitUntil(
@@ -941,11 +968,11 @@
 
           window.addEventListener('online', () => {
             updatePwaBadge('Offline listo');
-            showToast('Conexión restablecida. Datos sincronizados localmente.', 'success');
+            showToast('Conexión restablecida. Datos guardados localmente.', 'success');
           });
           window.addEventListener('offline', () => {
             updatePwaBadge('Modo sin conexión');
-            showToast('Estás sin conexión. La aplicación sigue funcionando local y offline.', 'warning');
+            showToast('Estás sin conexión. La aplicación sigue funcionando localmente.', 'warning');
           });
 
           let deferredPrompt = null;
@@ -983,9 +1010,9 @@
       }
 
       // =========================================================================
-      // 2. ESTADO INICIAL VACÍO Y PERSISTENTE EN LOCALSTORAGE
+      // 2. ESTADO INICIAL VACÍO (SIN DATOS DE EJEMPLO) Y PERSISTENCIA LOCAL
       // =========================================================================
-      const STORAGE_KEY = 'vacaciones_operativa_pwa_state_v3';
+      const STORAGE_KEY = 'vacaciones_operativa_pwa_state_v4';
 
       function createEmptyState() {
         const now = new Date();
@@ -995,6 +1022,7 @@
         return {
           companyName: 'Mi Empresa',
           dayMode: 'business',
+          excludeHolidays: true,
           activeTab: 'calendar',
           ganttRange: 'currentMonth',
           currentMonthDate: toIsoDate(new Date(year, month, 1)),
@@ -1010,15 +1038,9 @@
             globalMax: 2,
             byArea: {}
           },
+          holidays: [],
           employees: [],
-          vacations: [],
-          sharedSync: {
-            enabled: false,
-            roomCode: '',
-            apiKey: '',
-            projectId: '',
-            appId: ''
-          }
+          vacations: []
         };
       }
 
@@ -1042,6 +1064,9 @@
               'Soporte': 1
             }
           },
+          holidays: [
+            { id: 'hol-1', date: fmt(year, month, 15), name: 'Feriado operativo' }
+          ],
           employees: [
             { id: 'emp-1', name: 'Lucía Fernández', area: 'Operaciones', role: 'Jefa de Operaciones', annualQuota: 21, color: '#4f46e5' },
             { id: 'emp-2', name: 'Martín Suárez', area: 'Operaciones', role: 'Supervisor de Turno', annualQuota: 14, color: '#0ea5e9' },
@@ -1052,16 +1077,16 @@
             {
               id: 'vac-1',
               employeeId: 'emp-1',
-              startDate: fmt(year, month, 18),
-              endDate: fmt(year, month, 26),
+              startDate: fmt(year, month, 10),
+              endDate: fmt(year, month, 18),
               status: 'Aprobada',
               note: 'Cobertura coordinada con Martín Suárez'
             },
             {
               id: 'vac-2',
               employeeId: 'emp-2',
-              startDate: fmt(year, month, 21),
-              endDate: fmt(year, month, 28),
+              startDate: fmt(year, month, 14),
+              endDate: fmt(year, month, 21),
               status: 'Solicitada',
               note: 'Superposición de prueba en Operaciones'
             }
@@ -1070,9 +1095,6 @@
       }
 
       let state = loadState();
-      let remoteUnsubscribe = null;
-      let currentRemoteUser = null;
-      let isApplyingRemoteSnapshot = false;
 
       function loadState() {
         try {
@@ -1090,15 +1112,16 @@
           return {
             ...empty,
             ...parsed,
+            excludeHolidays: parsed.excludeHolidays !== undefined ? Boolean(parsed.excludeHolidays) : true,
             areasCatalog: Array.from(mergedAreas),
             filters: { ...empty.filters, ...(parsed.filters || {}) },
             thresholds: {
               globalMax: parsed.thresholds?.globalMax ?? empty.thresholds.globalMax,
               byArea: { ...(parsed.thresholds?.byArea || {}) }
             },
+            holidays: Array.isArray(parsed.holidays) ? parsed.holidays : [],
             employees: Array.isArray(parsed.employees) ? parsed.employees : [],
-            vacations: Array.isArray(parsed.vacations) ? parsed.vacations : [],
-            sharedSync: { ...empty.sharedSync, ...(parsed.sharedSync || {}) }
+            vacations: Array.isArray(parsed.vacations) ? parsed.vacations : []
           };
         } catch (err) {
           console.error('Error leyendo localStorage:', err);
@@ -1106,181 +1129,17 @@
         }
       }
 
-      function saveState(pushRemote = true) {
+      function saveState() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (err) {
           console.error('Error guardando en localStorage:', err);
           showToast('No se pudo guardar en localStorage.', 'error');
         }
-        if (pushRemote && !isApplyingRemoteSnapshot && state.sharedSync?.enabled) {
-          pushStateToFirestore();
-        }
       }
 
       // =========================================================================
-      // 2B. SINCRONIZACIÓN COMPARTIDA OPCIONAL CON FIRESTORE
-      // =========================================================================
-      function sanitizeRoomId(code) {
-        return String(code || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'sala-principal';
-      }
-
-      function getSharedDocRef(db, roomCode) {
-        const appId = (state.sharedSync.appId || '').trim() || (typeof __app_id !== 'undefined' ? __app_id : 'vacaciones-operativa-pwa');
-        const roomId = sanitizeRoomId(roomCode);
-        return doc(db, 'artifacts', appId, 'public', 'data', 'workspaces', roomId);
-      }
-
-      let remoteDbInstance = null;
-
-      async function connectSharedWorkspace(showFeedback = true) {
-        const roomCode = normalizeAreaName(document.getElementById('syncRoomCode')?.value || state.sharedSync.roomCode);
-        const apiKey = (document.getElementById('syncApiKey')?.value || state.sharedSync.apiKey || '').trim();
-        const projectId = (document.getElementById('syncProjectId')?.value || state.sharedSync.projectId || '').trim();
-        const appId = (document.getElementById('syncAppId')?.value || state.sharedSync.appId || '').trim();
-
-        if (!roomCode || !apiKey || !projectId) {
-          if (showFeedback) {
-            showToast('Completá Código de sala, Firebase API Key y Project ID para conectar.', 'warning');
-          }
-          return;
-        }
-
-        state.sharedSync = { enabled: true, roomCode, apiKey, projectId, appId };
-        saveState(false);
-        updateSyncUI('Conectando...', 'bg-amber-100 text-amber-800');
-
-        try {
-          const firebaseConfig = {
-            apiKey,
-            projectId,
-            authDomain: `${projectId}.firebaseapp.com`,
-            storageBucket: `${projectId}.appspot.com`,
-            ...(appId ? { appId } : {})
-          };
-
-          const appInstance = initializeApp(firebaseConfig, `shared-sync-${sanitizeRoomId(roomCode)}`);
-          const auth = getAuth(appInstance);
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await signInWithCustomToken(auth, __initial_auth_token);
-          } else {
-            await signInAnonymously(auth);
-          }
-          currentRemoteUser = auth.currentUser;
-          if (!currentRemoteUser) {
-            throw new Error('No se pudo autenticar en Firebase.');
-          }
-
-          remoteDbInstance = getFirestore(appInstance);
-          if (remoteUnsubscribe) {
-            remoteUnsubscribe();
-            remoteUnsubscribe = null;
-          }
-
-          const docRef = getSharedDocRef(remoteDbInstance, roomCode);
-          setText('syncUserIdInfo', `Sala: ${sanitizeRoomId(roomCode)} · UID: ${currentRemoteUser.uid}`);
-          updateSyncUI('Sincronizado', 'bg-emerald-100 text-emerald-800');
-
-          remoteUnsubscribe = onSnapshot(
-            docRef,
-            (snap) => {
-              if (!snap.exists()) {
-                pushStateToFirestore();
-                return;
-              }
-              const remoteData = snap.data();
-              if (!remoteData || typeof remoteData !== 'object') return;
-
-              isApplyingRemoteSnapshot = true;
-              const prevSync = { ...state.sharedSync };
-              const empty = createEmptyState();
-              state = {
-                ...empty,
-                ...(remoteData.payload || {}),
-                sharedSync: prevSync
-              };
-              try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-              } catch (_) {}
-              renderAll();
-              isApplyingRemoteSnapshot = false;
-            },
-            (err) => {
-              console.error('Error en onSnapshot de sala compartida:', err);
-              updateSyncUI('Error sync', 'bg-rose-100 text-rose-800');
-              if (showFeedback) {
-                showToast('Error al escuchar la sala compartida. Revisá credenciales o reglas.', 'error');
-              }
-            }
-          );
-
-          if (showFeedback) {
-            showToast(`Conectado a la sala "${sanitizeRoomId(roomCode)}".`, 'success');
-          }
-        } catch (err) {
-          console.error('Error conectando sala compartida:', err);
-          updateSyncUI('Error sync', 'bg-rose-100 text-rose-800');
-          if (showFeedback) {
-            showToast('No se pudo conectar a Firebase. Verificá los datos ingresados.', 'error');
-          }
-        }
-      }
-
-      async function pushStateToFirestore() {
-        if (!state.sharedSync?.enabled || !remoteDbInstance || !currentRemoteUser) return;
-        try {
-          const { sharedSync, ...serializableState } = state;
-          const docRef = getSharedDocRef(remoteDbInstance, sharedSync.roomCode);
-          await setDoc(docRef, {
-            updatedAt: new Date().toISOString(),
-            updatedBy: currentRemoteUser.uid,
-            payload: serializableState
-          }, { merge: true });
-        } catch (err) {
-          console.error('Error guardando en Firestore:', err);
-        }
-      }
-
-      function disconnectSharedWorkspace() {
-        if (remoteUnsubscribe) {
-          remoteUnsubscribe();
-          remoteUnsubscribe = null;
-        }
-        remoteDbInstance = null;
-        currentRemoteUser = null;
-        state.sharedSync.enabled = false;
-        saveState(false);
-        setText('syncUserIdInfo', 'Sin conexión remota activa (solo local)');
-        updateSyncUI('Modo Local', 'bg-slate-100 text-slate-700');
-        showToast('Modo local activado. Los cambios quedan solo en este navegador.', 'info');
-      }
-
-      function updateSyncUI(label, badgeClasses) {
-        const pill = document.getElementById('syncStatusPill');
-        if (pill) {
-          pill.textContent = label;
-          pill.className = `px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeClasses}`;
-        }
-      }
-
-      function hydrateSyncInputs() {
-        const s = state.sharedSync || {};
-        const roomInp = document.getElementById('syncRoomCode');
-        const keyInp = document.getElementById('syncApiKey');
-        const projInp = document.getElementById('syncProjectId');
-        const appInp = document.getElementById('syncAppId');
-        if (roomInp) roomInp.value = s.roomCode || '';
-        if (keyInp) keyInp.value = s.apiKey || '';
-        if (projInp) projInp.value = s.projectId || '';
-        if (appInp) appInp.value = s.appId || '';
-        if (!s.enabled) {
-          updateSyncUI('Modo Local', 'bg-slate-100 text-slate-700');
-          setText('syncUserIdInfo', 'Sin conexión remota activa');
-        }
-      }
-
-      // =========================================================================
-      // 3. UTILIDADES DE FECHAS, ÁREAS Y CÁLCULO DE DÍAS
+      // 3. UTILIDADES DE FECHAS, FERIADOS, ÁREAS Y CÁLCULO DE DÍAS
       // =========================================================================
       function toIsoDate(dateObj) {
         const y = dateObj.getFullYear();
@@ -1307,6 +1166,16 @@
         return day === 0 || day === 6;
       }
 
+      function getHolidayByDate(isoStr) {
+        return (state.holidays || []).find((h) => h.date === isoStr) || null;
+      }
+
+      function isNonWorkingForBusinessMode(dateObj, isoStr) {
+        if (isWeekend(dateObj)) return true;
+        if (state.excludeHolidays && getHolidayByDate(isoStr)) return true;
+        return false;
+      }
+
       function calculatePeriodDays(startStr, endStr, mode = state.dayMode) {
         const start = parseIsoDate(startStr);
         const end = parseIsoDate(endStr);
@@ -1315,7 +1184,8 @@
         let count = 0;
         const cursor = new Date(start.getTime());
         while (cursor <= end) {
-          if (mode === 'calendar' || !isWeekend(cursor)) {
+          const iso = toIsoDate(cursor);
+          if (mode === 'calendar' || !isNonWorkingForBusinessMode(cursor, iso)) {
             count++;
           }
           cursor.setDate(cursor.getDate() + 1);
@@ -1327,16 +1197,14 @@
         return state.employees.find((e) => e.id === id) || null;
       }
 
-      /**
-       * Normaliza un nombre de área (colapsa espacios múltiples, recorta extremos).
-       */
+      function getVacationById(id) {
+        return state.vacations.find((v) => v.id === id) || null;
+      }
+
       function normalizeAreaName(raw) {
         return String(raw || '').replace(/\s+/g, ' ').trim();
       }
 
-      /**
-       * Asegura que un área exista en areasCatalog y tenga umbral configurado.
-       */
       function ensureAreaRegistered(areaName, maxAbsent = 1) {
         const clean = normalizeAreaName(areaName);
         if (!clean) return '';
@@ -1392,6 +1260,8 @@
       function evaluateDay(dateStr) {
         const dt = parseIsoDate(dateStr);
         const weekend = dt ? isWeekend(dt) : false;
+        const holiday = getHolidayByDate(dateStr);
+        const nonWorking = dt ? isNonWorkingForBusinessMode(dt, dateStr) : false;
 
         const absentEmployees = [];
         for (const vac of state.vacations) {
@@ -1430,7 +1300,7 @@
             absentList: areaAbsent
           };
 
-          if (!weekend && areaTotal > 0) {
+          if (!nonWorking && areaTotal > 0) {
             if (areaAbsentCount > areaMax) {
               isCritical = true;
               reasons.push(`${area}: ${areaAbsentCount} ausentes (máx. ${areaMax})`);
@@ -1447,7 +1317,7 @@
         const totalAbsent = absentEmployees.length;
         const globalMax = state.thresholds.globalMax || 2;
 
-        if (!weekend) {
+        if (!nonWorking) {
           if (totalAbsent > globalMax) {
             isCritical = true;
             reasons.unshift(`Global: ${totalAbsent} ausentes (máx. ${globalMax})`);
@@ -1471,6 +1341,8 @@
         return {
           dateStr,
           isWeekend: weekend,
+          holiday,
+          isNonWorking: nonWorking,
           absentEmployees,
           matchingFiltered,
           workingEmployees,
@@ -1548,7 +1420,8 @@
         let i = 1;
         while (i <= 95 && suggestions.length < 3) {
           const startCandidate = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
-          if (isWeekend(startCandidate)) {
+          const startIso = toIsoDate(startCandidate);
+          if (isNonWorkingForBusinessMode(startCandidate, startIso)) {
             i++;
             continue;
           }
@@ -1558,10 +1431,10 @@
           let businessCollected = 0;
           let safety = 0;
 
-          while (businessCollected < 5 && safety < 10) {
+          while (businessCollected < 5 && safety < 12) {
             const iso = toIsoDate(cursor);
             const ev = evaluateDay(iso);
-            if (!isWeekend(cursor)) {
+            if (!isNonWorkingForBusinessMode(cursor, iso)) {
               windowDays.push(ev);
               businessCollected++;
             }
@@ -1587,7 +1460,7 @@
       }
 
       // =========================================================================
-      // 5. RENDERIZADO DE KPIS, ALMANAQUE, GANTT, EMPLEADOS Y RIESGO OPERATIVO
+      // 5. RENDERIZADO DE KPIS, ALMANAQUE MENSUAL, GANTT, EMPLEADOS Y RIESGO
       // =========================================================================
       function renderAll() {
         populateFilterOptions();
@@ -1624,6 +1497,9 @@
 
         const filterAlertsOnly = document.getElementById('filterAlertsOnly');
         if (filterAlertsOnly) filterAlertsOnly.checked = Boolean(state.filters.alertsOnly);
+
+        const excludeHolCb = document.getElementById('excludeHolidaysCheckbox');
+        if (excludeHolCb) excludeHolCb.checked = Boolean(state.excludeHolidays);
 
         const modeBusinessBtn = document.getElementById('modeBusinessBtn');
         const modeCalendarBtn = document.getElementById('modeCalendarBtn');
@@ -1671,7 +1547,9 @@
         setText('kpiAreasCount', `en ${areasCount} ${areasCount === 1 ? 'área' : 'áreas'}`);
         setText('kpiVacationsCount', String(filteredVacs.length));
         setText('kpiTotalDaysCount', `${computedDays} ${computedDays === 1 ? 'día computado' : 'días computados'}`);
-        setText('kpiDayModeHint', state.dayMode === 'business' ? 'Modo: Días hábiles (Lun–Vie)' : 'Modo: Días corridos (Lun–Dom)');
+        setText('kpiDayModeHint', state.dayMode === 'business'
+          ? (state.excludeHolidays ? 'Modo: Hábiles (Lun–Vie, excl. feriados)' : 'Modo: Hábiles (Lun–Vie)')
+          : 'Modo: Días corridos (Lun–Dom)');
         setText('kpiCriticalDays', String(criticalDays));
         setText('kpiWarningDays', `${warningDays} en precaución`);
         setText('kpiRemainingDays', String(totalRemaining));
@@ -1702,8 +1580,19 @@
       }
 
       // -----------------------------------------------------------------------
-      // 5.1 ALMANAQUE MENSUAL
+      // 5.1 ALMANAQUE MENSUAL INTERACTIVO
       // -----------------------------------------------------------------------
+      function populateCalendarYearSelect(selectedYear) {
+        const yearSel = document.getElementById('calendarYearSelect');
+        if (!yearSel) return;
+        const years = [];
+        for (let y = selectedYear - 2; y <= selectedYear + 3; y++) {
+          years.push(y);
+        }
+        yearSel.innerHTML = years.map((y) => `<option value="${y}">${y}</option>`).join('');
+        yearSel.value = String(selectedYear);
+      }
+
       function renderCalendar() {
         const baseMonth = parseIsoDate(state.currentMonthDate) || new Date();
         const year = baseMonth.getFullYear();
@@ -1716,6 +1605,10 @@
             year: 'numeric'
           });
         }
+
+        const monthSel = document.getElementById('calendarMonthSelect');
+        if (monthSel) monthSel.value = String(month);
+        populateCalendarYearSelect(year);
 
         const gridEl = document.getElementById('calendarGrid');
         if (!gridEl) return;
@@ -1753,7 +1646,7 @@
 
           if (state.filters.alertsOnly && evalDay.level === 'ok') {
             return `
-              <button type="button" data-select-date="${iso}" class="min-h-[82px] sm:min-h-[104px] p-1.5 sm:p-2 rounded-xl border border-slate-100 bg-slate-50/40 text-left flex flex-col justify-between opacity-45 hover:opacity-80 transition-all">
+              <button type="button" data-select-date="${iso}" class="min-h-[86px] sm:min-h-[112px] p-1.5 sm:p-2 rounded-xl border border-slate-100 bg-slate-50/40 text-left flex flex-col justify-between opacity-45 hover:opacity-80 transition-all">
                 <span class="text-xs font-semibold text-slate-400">${dayNum}</span>
                 <span class="text-[10px] text-slate-400">Sin alerta</span>
               </button>
@@ -1771,6 +1664,9 @@
           } else if (evalDay.level === 'warning') {
             borderClass = 'border-amber-300 bg-amber-50/50 hover:border-amber-400';
             dotHtml = '<span class="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="Alerta / Precaución"></span>';
+          } else if (evalDay.holiday) {
+            borderClass = 'border-sky-200 bg-sky-50/50 hover:border-sky-300';
+            dotHtml = '<span class="w-2 h-2 rounded-full bg-sky-500 shrink-0" title="Feriado"></span>';
           } else if (chipsSource.length > 0) {
             dotHtml = '<span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Operativa OK"></span>';
           }
@@ -1784,9 +1680,9 @@
             const color = item.employee.color || '#4f46e5';
             const firstName = item.employee.name.split(' ')[0];
             return `
-              <div class="truncate px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-medium text-white leading-tight" style="background-color: ${escapeAttr(color)}" title="${escapeAttr(item.employee.name)} — ${escapeAttr(item.employee.area)} (${escapeAttr(item.vacation.status)})">
+              <span role="button" tabindex="0" data-edit-vac-chip="${escapeAttr(item.vacation.id)}" class="block truncate px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-medium text-white leading-tight hover:brightness-95 transition-all" style="background-color: ${escapeAttr(color)}" title="Clic para editar vacación de ${escapeAttr(item.employee.name)} (${escapeAttr(item.employee.area)} · ${escapeAttr(item.vacation.status)})">
                 ${escapeHtml(firstName)}
-              </div>
+              </span>
             `;
           }).join('');
 
@@ -1795,8 +1691,12 @@
             ? `<div class="text-[10px] font-semibold text-slate-600 px-1">+${extraCount} más</div>`
             : '';
 
+          const holidayTag = evalDay.holiday
+            ? `<div class="truncate text-[9px] font-semibold text-sky-700 bg-sky-100/80 px-1 rounded" title="${escapeAttr(evalDay.holiday.name)}">${escapeHtml(evalDay.holiday.name)}</div>`
+            : '';
+
           return `
-            <button type="button" data-select-date="${iso}" class="min-h-[84px] sm:min-h-[108px] p-1.5 sm:p-2 rounded-xl border ${borderClass} ${ringClass} ${!inMonth ? 'opacity-45' : ''} text-left flex flex-col justify-between transition-all focus:outline-none">
+            <button type="button" data-select-date="${iso}" class="min-h-[88px] sm:min-h-[114px] p-1.5 sm:p-2 rounded-xl border ${borderClass} ${ringClass} ${!inMonth ? 'opacity-45' : ''} text-left flex flex-col justify-between transition-all focus:outline-none">
               <div class="flex items-center justify-between gap-1 w-full">
                 <span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${isToday ? 'bg-slate-900 text-white' : 'text-slate-800'}">
                   ${dayNum}
@@ -1807,6 +1707,7 @@
                 </div>
               </div>
               <div class="space-y-1 mt-1 w-full overflow-hidden">
+                ${holidayTag}
                 ${visibleChips}
                 ${extraBadge}
               </div>
@@ -1819,6 +1720,22 @@
             state.selectedDateStr = btn.dataset.selectDate;
             saveState();
             renderCalendar();
+          });
+        });
+
+        gridEl.querySelectorAll('[data-edit-vac-chip]').forEach((chip) => {
+          chip.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const vacId = chip.dataset.editVacChip;
+            if (vacId) openVacationModal(vacId);
+          });
+          chip.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              ev.stopPropagation();
+              const vacId = chip.dataset.editVacChip;
+              if (vacId) openVacationModal(vacId);
+            }
           });
         });
 
@@ -1845,9 +1762,10 @@
         }
 
         if (subEl) {
+          const holSuffix = evalDay.holiday ? ` · Feriado: ${evalDay.holiday.name}` : '';
           subEl.textContent = evalDay.isWeekend
-            ? 'Fin de semana — no computa como día hábil estándar.'
-            : `${evalDay.absentEmployees.length} de vacaciones · ${evalDay.workingEmployees.length} disponibles para operar.`;
+            ? `Fin de semana${holSuffix}`
+            : `${evalDay.absentEmployees.length} de vacaciones · ${evalDay.workingEmployees.length} disponibles para operar${holSuffix}.`;
         }
 
         if (badgeEl) {
@@ -1876,29 +1794,37 @@
                     <p class="text-[11px] text-slate-500">${escapeHtml(item.employee.area)} · ${escapeHtml(item.employee.role)}</p>
                   </div>
                 </div>
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusBadgeClass(item.vacation.status)} shrink-0">
-                  ${escapeHtml(item.vacation.status)}
-                </span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusBadgeClass(item.vacation.status)}">
+                    ${escapeHtml(item.vacation.status)}
+                  </span>
+                  <button type="button" data-open-vac-id="${escapeAttr(item.vacation.id)}" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 no-print">
+                    Editar
+                  </button>
+                </div>
               </li>
             `).join('')}</ul>`;
 
-        const areaCoverageHtml = Object.entries(evalDay.areaStats).map(([areaName, st]) => {
-          const areaRisk = !evalDay.isWeekend && st.total > 0 && (st.absentCount > st.maxAllowed || st.remaining === 0);
-          const areaWarn = !areaRisk && !evalDay.isWeekend && st.absentCount === st.maxAllowed && st.absentCount > 0;
-          const rowTone = areaRisk
-            ? 'bg-rose-50/70 border-rose-200 text-rose-900'
-            : areaWarn
-              ? 'bg-amber-50/70 border-amber-200 text-amber-900'
-              : 'bg-slate-50 border-slate-200/70 text-slate-700';
-          return `
-            <div class="flex items-center justify-between px-3 py-2 rounded-xl border ${rowTone}">
-              <span class="font-semibold">${escapeHtml(areaName)}</span>
-              <span class="text-xs font-medium">
-                Ausentes: <strong>${st.absentCount}</strong>/${st.maxAllowed} · Activos: <strong>${st.remaining}</strong>/${st.total}
-              </span>
-            </div>
-          `;
-        }).join('');
+        const areaEntries = Object.entries(evalDay.areaStats);
+        const areaCoverageHtml = areaEntries.length === 0
+          ? `<p class="text-xs text-slate-500 italic">Aún no hay áreas configuradas.</p>`
+          : areaEntries.map(([areaName, st]) => {
+              const areaRisk = !evalDay.isNonWorking && st.total > 0 && (st.absentCount > st.maxAllowed || st.remaining === 0);
+              const areaWarn = !areaRisk && !evalDay.isNonWorking && st.absentCount === st.maxAllowed && st.absentCount > 0;
+              const rowTone = areaRisk
+                ? 'bg-rose-50/70 border-rose-200 text-rose-900'
+                : areaWarn
+                  ? 'bg-amber-50/70 border-amber-200 text-amber-900'
+                  : 'bg-slate-50 border-slate-200/70 text-slate-700';
+              return `
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl border ${rowTone}">
+                  <span class="font-semibold">${escapeHtml(areaName)}</span>
+                  <span class="text-xs font-medium">
+                    Ausentes: <strong>${st.absentCount}</strong>/${st.maxAllowed} · Activos: <strong>${st.remaining}</strong>/${st.total}
+                  </span>
+                </div>
+              `;
+            }).join('');
 
         const reasonsBox = evalDay.reasons.length > 0
           ? `<div class="md:col-span-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
@@ -1917,6 +1843,10 @@
             <div class="space-y-1.5">${areaCoverageHtml}</div>
           </div>
         `;
+
+        contentEl.querySelectorAll('[data-open-vac-id]').forEach((btn) => {
+          btn.addEventListener('click', () => openVacationModal(btn.dataset.openVacId));
+        });
       }
 
       // -----------------------------------------------------------------------
@@ -1978,6 +1908,7 @@
           let bg = d.evalDay.isWeekend ? 'bg-slate-100 text-slate-400' : 'bg-slate-50 text-slate-700';
           if (d.evalDay.level === 'critical') bg = 'bg-rose-100 text-rose-800 font-bold';
           else if (d.evalDay.level === 'warning') bg = 'bg-amber-100 text-amber-800 font-bold';
+          else if (d.evalDay.holiday) bg = 'bg-sky-100 text-sky-800 font-semibold';
 
           return `
             <div style="width:${colWidth}px; min-width:${colWidth}px;" class="h-12 border-r border-slate-200/70 flex flex-col items-center justify-center text-[10px] ${bg} select-none" title="${escapeAttr(d.iso)} — Nivel: ${d.evalDay.level}">
@@ -1991,13 +1922,13 @@
           const empVacs = getFilteredVacations().filter((v) => v.employeeId === emp.id);
 
           const cellsBgHtml = daysList.map((d) => {
-            const onVac = empVacs.some((v) => d.iso >= v.startDate && d.iso <= v.endDate);
+            const matchedVac = empVacs.find((v) => d.iso >= v.startDate && d.iso <= v.endDate);
             let cellTone = d.evalDay.isWeekend ? 'bg-slate-50/90' : 'bg-white';
             if (d.evalDay.level === 'critical') cellTone = 'bg-rose-50/40';
             else if (d.evalDay.level === 'warning') cellTone = 'bg-amber-50/40';
 
-            const barHtml = onVac
-              ? `<div class="h-6 rounded-md mx-0.5 shadow-2xs flex items-center justify-center text-[9px] font-bold text-white" style="background-color: ${escapeAttr(emp.color || '#4f46e5')}" title="${escapeAttr(emp.name)} de vacaciones el ${escapeAttr(d.iso)}">✓</div>`
+            const barHtml = matchedVac
+              ? `<button type="button" data-gantt-vac="${escapeAttr(matchedVac.id)}" class="h-6 w-full rounded-md mx-0.5 shadow-2xs flex items-center justify-center text-[9px] font-bold text-white cursor-pointer" style="background-color: ${escapeAttr(emp.color || '#4f46e5')}" title="${escapeAttr(emp.name)} (${escapeAttr(matchedVac.status)}) — Clic para editar">✓</button>`
               : '';
 
             return `
@@ -2038,6 +1969,10 @@
             </div>
           </div>
         `;
+
+        container.querySelectorAll('[data-gantt-vac]').forEach((btn) => {
+          btn.addEventListener('click', () => openVacationModal(btn.dataset.ganttVac));
+        });
       }
 
       // -----------------------------------------------------------------------
@@ -2055,7 +1990,7 @@
           });
 
           if (visibleEmps.length === 0) {
-            empWrap.innerHTML = `<p class="text-sm text-slate-500 py-6 text-center">No hay empleados que coincidan con el filtro.</p>`;
+            empWrap.innerHTML = `<p class="text-sm text-slate-500 py-6 text-center">No hay empleados cargados todavía. Usá "Nuevo Empleado" o "Cargar ejemplo".</p>`;
           } else {
             empWrap.innerHTML = `
               <table class="min-w-full text-left border-collapse text-xs sm:text-sm">
@@ -2118,7 +2053,7 @@
         if (vacWrap) {
           const vacs = [...getFilteredVacations()].sort((a, b) => a.startDate.localeCompare(b.startDate));
           if (vacs.length === 0) {
-            vacWrap.innerHTML = `<p class="text-sm text-slate-500 py-6 text-center">No hay períodos de vacaciones cargados con los filtros actuales.</p>`;
+            vacWrap.innerHTML = `<p class="text-sm text-slate-500 py-6 text-center">No hay períodos de vacaciones cargados todavía.</p>`;
           } else {
             vacWrap.innerHTML = `
               <table class="min-w-full text-left border-collapse text-xs sm:text-sm">
@@ -2314,7 +2249,7 @@
       }
 
       // =========================================================================
-      // 6. MODALES, GESTIÓN LIBRE DE ÁREAS, FORMULARIOS Y VALIDACIONES
+      // 6. MODALES, GESTIÓN LIBRE DE ÁREAS, FERIADOS Y FORMULARIOS
       // =========================================================================
       function openModal(id) {
         const el = document.getElementById(id);
@@ -2545,14 +2480,12 @@
               return;
             }
 
-            // Actualizar catálogo y umbrales
             state.areasCatalog = (state.areasCatalog || []).filter((a) => a !== oldName);
             delete state.thresholds.byArea[oldName];
 
             const canonicalNew = ensureAreaRegistered(newName, newMax);
             state.thresholds.byArea[canonicalNew] = newMax;
 
-            // Migrar empleados del área anterior al nuevo nombre
             if (oldName !== canonicalNew) {
               state.employees.forEach((emp) => {
                 if (emp.area === oldName) emp.area = canonicalNew;
@@ -2611,7 +2544,75 @@
       }
 
       // -----------------------------------------------------------------------
-      // 6.2 MODAL DE VACACIONES
+      // 6.2 GESTIÓN DE FERIADOS OPCIONALES
+      // -----------------------------------------------------------------------
+      function openHolidaysModal() {
+        const dateInp = document.getElementById('newHolidayDate');
+        if (dateInp && !dateInp.value) {
+          dateInp.value = state.selectedDateStr || toIsoDate(new Date());
+        }
+        renderHolidaysList();
+        openModal('holidaysModal');
+      }
+
+      function renderHolidaysList() {
+        const wrap = document.getElementById('holidaysList');
+        if (!wrap) return;
+        const list = [...(state.holidays || [])].sort((a, b) => a.date.localeCompare(b.date));
+        if (list.length === 0) {
+          wrap.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">No hay feriados cargados.</p>`;
+          return;
+        }
+
+        wrap.innerHTML = list.map((h) => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200/80 bg-white text-xs">
+            <div>
+              <span class="font-bold text-slate-900">${formatReadableDate(h.date)}</span>
+              <span class="text-slate-600 ml-2">${escapeHtml(h.name)}</span>
+            </div>
+            <button type="button" data-del-hol="${escapeAttr(h.id)}" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold">
+              Quitar
+            </button>
+          </div>
+        `).join('');
+
+        wrap.querySelectorAll('[data-del-hol]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.holidays = (state.holidays || []).filter((item) => item.id !== btn.dataset.delHol);
+            saveState();
+            renderHolidaysList();
+            renderAll();
+            showToast('Feriado eliminado.', 'info');
+          });
+        });
+      }
+
+      function handleCreateHolidaySubmit(e) {
+        e.preventDefault();
+        const dateVal = document.getElementById('newHolidayDate').value;
+        const nameVal = document.getElementById('newHolidayName').value.trim();
+        if (!dateVal || !nameVal) {
+          showToast('Completá fecha y motivo del feriado.', 'error');
+          return;
+        }
+
+        state.holidays = state.holidays || [];
+        const existingIdx = state.holidays.findIndex((h) => h.date === dateVal);
+        if (existingIdx !== -1) {
+          state.holidays[existingIdx].name = nameVal;
+        } else {
+          state.holidays.push({ id: 'hol-' + Date.now(), date: dateVal, name: nameVal });
+        }
+
+        document.getElementById('newHolidayName').value = '';
+        saveState();
+        renderHolidaysList();
+        renderAll();
+        showToast('Feriado guardado.', 'success');
+      }
+
+      // -----------------------------------------------------------------------
+      // 6.3 MODAL DE VACACIONES
       // -----------------------------------------------------------------------
       function openVacationModal(vacId = null, defaultStart = null) {
         if (state.employees.length === 0) {
@@ -2631,9 +2632,10 @@
         const endInput = document.getElementById('vacEndDate');
         const statusInput = document.getElementById('vacStatus');
         const noteInput = document.getElementById('vacNote');
+        const delBtn = document.getElementById('deleteVacationFromModalBtn');
 
         if (vacId) {
-          const vac = state.vacations.find((v) => v.id === vacId);
+          const vac = getVacationById(vacId);
           if (!vac) return;
           title.textContent = 'Editar Período de Vacaciones';
           idInput.value = vac.id;
@@ -2642,6 +2644,7 @@
           endInput.value = vac.endDate;
           statusInput.value = vac.status;
           noteInput.value = vac.note || '';
+          if (delBtn) delBtn.classList.remove('hidden');
         } else {
           title.textContent = 'Cargar Período de Vacaciones';
           idInput.value = '';
@@ -2653,6 +2656,7 @@
           endInput.value = toIsoDate(eDt);
           statusInput.value = 'Aprobada';
           noteInput.value = '';
+          if (delBtn) delBtn.classList.add('hidden');
         }
 
         updateVacationFormPreview();
@@ -2695,7 +2699,7 @@
           messages.push('La fecha de fin debe ser igual o posterior a la fecha de inicio.');
           boxTone = 'bg-rose-50 border-rose-200 text-rose-800';
         } else if (days === 0) {
-          messages.push('El rango seleccionado solo incluye fines de semana (0 días hábiles).');
+          messages.push('El rango seleccionado no incluye días hábiles computables.');
         }
 
         if (emp && days > 0) {
@@ -2721,7 +2725,7 @@
           const cursor = new Date(startDt.getTime());
           while (cursor <= endDt) {
             const iso = toIsoDate(cursor);
-            if (!isWeekend(cursor)) {
+            if (!isNonWorkingForBusinessMode(cursor, iso)) {
               const ev = evaluateDay(iso);
               const alreadyAbsentInRange = ev.absentEmployees.filter((x) => x.employee.id !== emp.id);
               const totalIfAdded = alreadyAbsentInRange.length + 1;
@@ -2819,6 +2823,7 @@
           () => {
             state.vacations = state.vacations.filter((v) => v.id !== vacId);
             saveState();
+            closeModal('vacationModal');
             renderAll();
             showToast('Período eliminado.', 'info');
           }
@@ -3013,7 +3018,7 @@
       }
 
       // =========================================================================
-      // 8. RESPALDO JSON, RESTAURAR EJEMPLO Y LIMPIAR DATOS
+      // 8. RESPALDO JSON, CARGAR EJEMPLO Y LIMPIAR TODO
       // =========================================================================
       function exportJsonBackup() {
         try {
@@ -3044,21 +3049,23 @@
             if (!Array.isArray(parsed.employees) || !Array.isArray(parsed.vacations)) {
               showToast('El archivo JSON no tiene la estructura esperada.', 'error');
               return;
-            const seed = createSampleData();
+            }
+            const empty = createEmptyState();
             state = {
-              ...seed,
+              ...empty,
               ...parsed,
-              areasCatalog: Array.isArray(parsed.areasCatalog) && parsed.areasCatalog.length > 0
+              excludeHolidays: parsed.excludeHolidays !== undefined ? Boolean(parsed.excludeHolidays) : true,
+              areasCatalog: Array.isArray(parsed.areasCatalog)
                 ? parsed.areasCatalog
                 : Array.from(new Set(parsed.employees.map((em) => em.area).filter(Boolean))),
-              filters: { ...seed.filters, ...(parsed.filters || {}) },
+              holidays: Array.isArray(parsed.holidays) ? parsed.holidays : [],
+              filters: { ...empty.filters, ...(parsed.filters || {}) },
               thresholds: {
                 globalMax: parsed.thresholds?.globalMax ?? 2,
                 byArea: { ...(parsed.thresholds?.byArea || {}) }
               }
             };
             saveState();
-            hydrateSyncInputs();
             renderAll();
             showToast('Datos importados desde JSON con éxito.', 'success');
           } catch (err) {
@@ -3154,6 +3161,15 @@
           renderAll();
         });
 
+        document.getElementById('excludeHolidaysCheckbox')?.addEventListener('change', (e) => {
+          state.excludeHolidays = e.target.checked;
+          saveState();
+          renderAll();
+          if (!document.getElementById('vacationModal')?.classList.contains('hidden')) {
+            updateVacationFormPreview();
+          }
+        });
+
         document.getElementById('modeBusinessBtn')?.addEventListener('click', () => {
           state.dayMode = 'business';
           saveState();
@@ -3170,6 +3186,22 @@
           if (!document.getElementById('vacationModal')?.classList.contains('hidden')) {
             updateVacationFormPreview();
           }
+        });
+
+        document.getElementById('calendarMonthSelect')?.addEventListener('change', (e) => {
+          const dt = parseIsoDate(state.currentMonthDate) || new Date();
+          const newMonth = parseInt(e.target.value, 10);
+          state.currentMonthDate = toIsoDate(new Date(dt.getFullYear(), newMonth, 1));
+          saveState();
+          renderCalendar();
+        });
+
+        document.getElementById('calendarYearSelect')?.addEventListener('change', (e) => {
+          const dt = parseIsoDate(state.currentMonthDate) || new Date();
+          const newYear = parseInt(e.target.value, 10);
+          state.currentMonthDate = toIsoDate(new Date(newYear, dt.getMonth(), 1));
+          saveState();
+          renderCalendar();
         });
 
         document.getElementById('prevMonthBtn')?.addEventListener('click', () => {
@@ -3194,6 +3226,10 @@
           renderCalendar();
         });
 
+        document.getElementById('quickLoadOnSelectedDayBtn')?.addEventListener('click', () => {
+          openVacationModal(null, state.selectedDateStr);
+        });
+
         document.getElementById('ganttRangeSelect')?.addEventListener('change', (e) => {
           state.ganttRange = e.target.value;
           saveState();
@@ -3205,10 +3241,10 @@
         document.getElementById('openNewEmployeeBtn')?.addEventListener('click', () => openEmployeeModal());
         document.getElementById('openAreasManagerBtn')?.addEventListener('click', () => openAreasManagerModal());
         document.getElementById('openAreasManagerBtn2')?.addEventListener('click', () => openAreasManagerModal());
+        document.getElementById('openHolidaysBtn')?.addEventListener('click', () => openHolidaysModal());
         document.getElementById('openThresholdModalBtn')?.addEventListener('click', () => openThresholdModal());
         document.getElementById('openThresholdModalBtn2')?.addEventListener('click', () => openThresholdModal());
 
-        // Interacción libre en campo Área del modal de empleado
         document.getElementById('empArea')?.addEventListener('input', (e) => {
           renderEmployeeAreaSuggestions(e.target.value);
         });
@@ -3252,6 +3288,7 @@
         });
 
         document.getElementById('createAreaForm')?.addEventListener('submit', handleCreateAreaSubmit);
+        document.getElementById('createHolidayForm')?.addEventListener('submit', handleCreateHolidaySubmit);
 
         document.getElementById('editCompanyBtn')?.addEventListener('click', () => {
           document.getElementById('companyNameInput').value = state.companyName;
@@ -3262,7 +3299,7 @@
           btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
         });
 
-        ['employeeModal', 'areasManagerModal', 'vacationModal', 'thresholdModal', 'companyModal', 'confirmModal'].forEach((modalId) => {
+        ['employeeModal', 'areasManagerModal', 'vacationModal', 'thresholdModal', 'holidaysModal', 'companyModal', 'confirmModal'].forEach((modalId) => {
           document.getElementById(modalId)?.addEventListener('click', (e) => {
             if (e.target.id === modalId) closeModal(modalId);
           });
@@ -3271,6 +3308,11 @@
         document.getElementById('employeeForm')?.addEventListener('submit', handleEmployeeSubmit);
         document.getElementById('vacationForm')?.addEventListener('submit', handleVacationSubmit);
         document.getElementById('thresholdForm')?.addEventListener('submit', handleThresholdSubmit);
+
+        document.getElementById('deleteVacationFromModalBtn')?.addEventListener('click', () => {
+          const vacId = document.getElementById('vacId')?.value;
+          if (vacId) confirmDeleteVacation(vacId);
+        });
 
         document.getElementById('companyForm')?.addEventListener('submit', (e) => {
           e.preventDefault();
@@ -3301,20 +3343,15 @@
         });
 
         document.getElementById('exportPdfBtn')?.addEventListener('click', exportToPDF);
-
         document.getElementById('exportJsonBtn')?.addEventListener('click', exportJsonBackup);
         document.getElementById('importJsonInput')?.addEventListener('change', handleImportJson);
-
-        document.getElementById('connectSyncBtn')?.addEventListener('click', () => connectSharedWorkspace(true));
-        document.getElementById('disconnectSyncBtn')?.addEventListener('click', disconnectSharedWorkspace);
 
         document.getElementById('loadSampleBtn')?.addEventListener('click', () => {
           openConfirmModal(
             'Cargar datos de ejemplo',
             'Esto cargará empleados, áreas y vacaciones de prueba para explorar el almanaque y las alertas.',
             () => {
-              const prevSync = { ...state.sharedSync };
-              state = { ...createSampleData(), sharedSync: prevSync };
+              state = createSampleData();
               saveState();
               renderAll();
               showToast('Datos de ejemplo cargados.', 'success');
@@ -3325,10 +3362,9 @@
         document.getElementById('clearAllDataBtn')?.addEventListener('click', () => {
           openConfirmModal(
             'Limpiar todos los datos',
-            'Se vaciarán empleados, áreas y vacaciones para empezar desde cero.',
+            'Se vaciarán empleados, áreas, feriados y vacaciones para empezar desde cero.',
             () => {
-              const prevSync = { ...state.sharedSync };
-              state = { ...createEmptyState(), sharedSync: prevSync };
+              state = createEmptyState();
               saveState();
               renderAll();
               showToast('Datos vaciados. Listo para cargar desde cero.', 'info');
@@ -3339,11 +3375,7 @@
 
       setupDynamicPWA();
       bindEvents();
-      hydrateSyncInputs();
       renderAll();
-      if (state.sharedSync?.enabled && state.sharedSync.roomCode && state.sharedSync.apiKey && state.sharedSync.projectId) {
-        connectSharedWorkspace(false);
-      }
     })();
   </script>
 </body>
